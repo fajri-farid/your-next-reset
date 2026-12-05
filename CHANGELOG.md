@@ -1,18 +1,17 @@
 # Changelog
 
-All notable changes to **YourNextReset** will be documented in this file.
+Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.0.1] - 2026-12-05
 
-Know when your 5-hour and 7-day AI quotas reset today in one clean view, saved in your browser with no login required.
+Cek kapan kuota AI 5-jam dan 7-hari kamu reset lagi hari ini di satu halaman simpel. Tersimpan di browser, tanpa login.
 
-### Added
+### Ditambahkan
 
-- **Multi-account 5h & 7d tracking**: Add one or more accounts across Claude, ChatGPT, and Gemini Antigravity with ready-to-use 5-hour and 7-day rules that you can customize anytime.
-- **Four clear account states**: See `READY`, `ACTIVE`, `RESET SOON`, and `HIT LIMIT` at a glance, without timers falsely restarting on their own when a window ends.
-- **Fast time updates**: Start timers with **Open & Start** or **Start Timer**, or open **Set Time** to paste a reset message from your AI app, pick a quick start time (`Just now`, `15m ago`, `30m ago`, `1h ago`), or set your **7-Day Reset** date and time directly.
-- **Today's schedule**: See all remaining reset sessions before your **Bedtime** (with a quick info button), automatically updating whenever a later session starts late.
-- **Light / Dark mode & EN / ID**: Matches your device theme with a header toggle, switches anytime between English and Bahasa Indonesia, and shows your active countdown in the browser tab title.
+- **Pantau banyak akun 5-jam & 7-hari**: Tambahkan satu atau lebih akun Claude, ChatGPT, dan Gemini Antigravity dengan aturan 5-jam dan 7-hari siap pakai yang bisa diubah kapan saja.
+- **Empat status akun yang jujur**: Lihat status `READY`, `ACTIVE`, `RESET SOON`, dan `HIT LIMIT` sekilas, tanpa timer yang mulai ulang sendiri saat waktunya habis.
+- **Atur waktu reset dengan cepat**: Mulai timer lewat **Buka & Mulai** atau **Mulai Timer**, atau buka **Atur Jam** untuk tempel teks reset dari aplikasi AI, pilih waktu mulai cepat (`Baru saja`, `15m lalu`, `30m lalu`, `1j lalu`), atau atur tanggal & jam **Reset 7-Hari** langsung.
+- **Jadwal hari ini sampai jam tidur**: Lihat sisa sesi reset yang masih muat sebelum **Batas tidur** kamu (dilengkapi tombol info singkat), dan jadwal otomatis bergeser kalau sesi berikutnya mulai telat.
+- **Mode Terang/Gelap & Bahasa EN/ID**: Mengikuti tema perangkat dengan tombol ganti di header, bisa ganti bahasa antara English dan Bahasa Indonesia kapan saja, plus sisa waktu aktif tampil di judul tab browser.
