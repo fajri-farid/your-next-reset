@@ -61,7 +61,12 @@ const CONTENT_PATTERNS = [
   },
   {
     label: "Sensitive NEXT_PUBLIC_ variable",
-    regex: /NEXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|ADMIN_EMAIL|API_KEY)/,
+    // Firebase Web SDK apiKey is a public client identifier (security is enforced via
+    // E2EE + Firestore Security Rules + App Check), while hardcoded AIza... values remain blocked.
+    testLine: (line) =>
+      /NEXT_PUBLIC_(?!FIREBASE_API_KEY\b)[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|ADMIN_EMAIL|API_KEY)/.test(
+        line,
+      ),
   },
   {
     label: "Local machine path or internal reference",
@@ -180,7 +185,7 @@ function main() {
       findings.push("Hardcoded API or GitHub token detected in .env.example");
     }
     if (
-      /NEXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|ADMIN_EMAIL|API_KEY)/.test(
+      /NEXT_PUBLIC_(?!FIREBASE_API_KEY\b)[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|ADMIN_EMAIL|API_KEY)/.test(
         envExampleContent,
       )
     ) {

@@ -63,17 +63,34 @@ export function startShortWindowState(
       acc.shortRule,
       now,
     );
-    const completedSlots = [...acc.state.short.todayCompletedSlots];
+    // Keep only slots that ended on the current local calendar day.
+    const completedSlots = acc.state.short.todayCompletedSlots.filter((slot) => {
+      const ended = new Date(slot.endedAt);
+      return (
+        !Number.isNaN(ended.getTime()) &&
+        ended.getFullYear() === now.getFullYear() &&
+        ended.getMonth() === now.getMonth() &&
+        ended.getDate() === now.getDate()
+      );
+    });
     if (
       acc.state.short.startedAt &&
       acc.state.short.resetsAt &&
       prevDerived.status === "READY"
     ) {
-      completedSlots.push({
-        startedAt: acc.state.short.startedAt,
-        endedAt: acc.state.short.resetsAt,
-        hitLimitAt: acc.state.short.hitLimitAt,
-      });
+      const prevEnded = new Date(acc.state.short.resetsAt);
+      if (
+        !Number.isNaN(prevEnded.getTime()) &&
+        prevEnded.getFullYear() === now.getFullYear() &&
+        prevEnded.getMonth() === now.getMonth() &&
+        prevEnded.getDate() === now.getDate()
+      ) {
+        completedSlots.push({
+          startedAt: acc.state.short.startedAt,
+          endedAt: acc.state.short.resetsAt,
+          hitLimitAt: acc.state.short.hitLimitAt,
+        });
+      }
     }
 
     const shouldSyncWeekly =

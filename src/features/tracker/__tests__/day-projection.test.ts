@@ -85,4 +85,27 @@ describe("projectDayResetChain (auto-reflow, buffer, sleep cutoff, drift)", () =
     expect(chain.drift.isDrifted).toBe(false);
     expect(chain.drift.driftMinutes).toBe(0);
   });
+
+  it("ignores completed slots from previous days and long >= 6h breaks", () => {
+    const now = new Date(2026, 11, 5, 20, 30, 0);
+    const acc = createAccountFromPreset("claude", { id: "c-2", now });
+    acc.state.short.todayCompletedSlots = [
+      {
+        startedAt: new Date(2026, 11, 4, 22, 0, 0).toISOString(),
+        endedAt: new Date(2026, 11, 5, 3, 0, 0).toISOString(),
+      },
+      {
+        startedAt: new Date(2026, 11, 4, 10, 0, 0).toISOString(),
+        endedAt: new Date(2026, 11, 4, 15, 0, 0).toISOString(),
+      },
+    ];
+    acc.state.short.plannedStartAt = new Date(2026, 11, 5, 3, 0, 0).toISOString();
+    acc.state.short.startedAt = new Date(2026, 11, 5, 19, 30, 0).toISOString();
+    acc.state.short.resetsAt = new Date(2026, 11, 6, 0, 30, 0).toISOString();
+
+    const chain = projectDayResetChain(acc, DEFAULT_USER_PREFERENCES, now);
+    // Yesterday's slot (Dec 4 15:00) is filtered out; 16.5h gap since 03:00 is not flagged as drift.
+    expect(chain.slots.filter((s) => s.state === "completed")).toHaveLength(1);
+    expect(chain.drift.isDrifted).toBe(false);
+  });
 });

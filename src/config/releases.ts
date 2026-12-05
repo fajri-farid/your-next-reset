@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.0.1";
+export const CURRENT_VERSION = "0.1.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,44 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.0.1",
+    version: "0.1.0",
     date: "2026-12-05",
     isLatest: true,
+    en: {
+      summary:
+        "Sync your AI quota timers live between your laptop, phone, and other devices without creating an account.",
+      added: [
+        "Open Sync in the header and choose Start here to create an end-to-end encrypted sync room—your encryption key stays on your devices only.",
+        "Scan the QR code with your phone camera, or use Copy Link / Copy Code and Join a room on another device for real-time two-way updates.",
+        "When joining a room from a device that already has timers, choose whether to Use synced room or Keep this device so nothing gets overwritten by mistake.",
+        "See your connection state at a glance in the header (Sync, Synced, Syncing, Offline), stay usable offline with automatic catch-up, and Disconnect anytime.",
+        "Use Export and Import in the Live Sync modal footer to back up or restore your timers, even in local-only mode.",
+      ],
+      improved: [
+        "Added a 1-tap Today's Schedule jump button (plus a back-to-Accounts link and card bottom shortcuts) so mobile users don't have to scroll past every account.",
+        "Added a Compact list view toggle and provider filter chips automatically when tracking 3 or more accounts, plus horizontal scrolling for the schedule account tabs.",
+      ],
+    },
+    id: {
+      summary:
+        "Sinkronkan timer kuota AI secara langsung antara laptop, HP, dan perangkat lain tanpa perlu bikin akun.",
+      added: [
+        "Buka Sinkron di header lalu pilih Mulai di sini untuk membuat ruang sinkron terenkripsi—kunci enkripsi hanya tersimpan di perangkatmu sendiri.",
+        "Scan QR Code dengan kamera HP, atau gunakan Salin Tautan / Salin Kode dan Gabung ruang di perangkat lain untuk sinkronisasi langsung dua arah.",
+        "Saat bergabung dari perangkat yang sudah punya timer, pilih antara Pakai data ruang sync atau Pertahankan perangkat ini agar data tidak tertimpa tanpa sengaja.",
+        "Lihat status koneksi sekilas di header (Sinkron, Tersinkron, Menyinkron, Offline), tetap bisa dipakai saat offline dengan sinkronisasi ulang otomatis, dan Putuskan kapan saja.",
+        "Gunakan Ekspor dan Impor di bagian bawah modal Live Sync untuk mencadangkan atau memulihkan timer, termasuk saat berjalan dalam mode lokal saja.",
+      ],
+      improved: [
+        "Menambahkan tombol pintas Jadwal Hari Ini (serta tombol balik ke Akun dan strip bawah kartu) supaya pengguna HP tidak perlu scroll jauh melewati semua kartu.",
+        "Menambahkan tombol Daftar ringkas dan filter platform otomatis saat memantau 3 akun atau lebih, plus tab akun yang bisa digeser horizontal di bagian jadwal.",
+      ],
+    },
+  },
+  {
+    version: "0.0.1",
+    date: "2026-12-05",
+    isLatest: false,
     en: {
       summary:
         "Know when your 5-hour and 7-day AI quotas reset today in one clean view, saved in your browser with no login required.",

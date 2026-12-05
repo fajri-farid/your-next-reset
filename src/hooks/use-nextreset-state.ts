@@ -127,15 +127,17 @@ export function useNextResetState() {
     [persistNext],
   );
 
-  const selectAccount = useCallback(
-    (accountId: string) => {
-      persistNext({
-        ...stateRef.current,
-        selectedAccountId: accountId,
-      });
-    },
-    [persistNext],
-  );
+  const selectAccount = useCallback((accountId: string) => {
+    // Keep selected card preference local without bumping `updatedAt` so switching
+    // views never triggers unnecessary cloud writes or shifts another device's active tab.
+    const next: AppStateV1 = {
+      ...stateRef.current,
+      selectedAccountId: accountId,
+    };
+    stateRef.current = next;
+    adapterRef.current?.save(next);
+    setState(next);
+  }, []);
 
   const startShortWindow = useCallback(
     (
@@ -200,6 +202,12 @@ export function useNextResetState() {
     [persistNext],
   );
 
+  const replaceState = useCallback((incoming: AppStateV1) => {
+    stateRef.current = incoming;
+    adapterRef.current?.save(incoming);
+    setState(incoming);
+  }, []);
+
   const dismissCorruptionBanner = useCallback(() => {
     setRecoveredFromCorruption(false);
   }, []);
@@ -209,6 +217,7 @@ export function useNextResetState() {
     hydrated,
     recoveredFromCorruption,
     dismissCorruptionBanner,
+    replaceState,
     addAccount,
     quickAddPreset,
     updateAccount,

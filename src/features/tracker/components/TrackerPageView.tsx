@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -8,12 +8,19 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { AccountFormModal } from "@/features/accounts/components/AccountFormModal";
 import { DeleteAccountDialog } from "@/features/accounts/components/DeleteAccountDialog";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
+import { LiveSyncModal } from "@/features/sync/components/LiveSyncModal";
 import { AccountCard } from "@/features/tracker/components/AccountCard";
+import {
+  AccountsToolbar,
+  type AccountsViewMode,
+} from "@/features/tracker/components/AccountsToolbar";
+import { CompactAccountRow } from "@/features/tracker/components/CompactAccountRow";
 import { DayResetChain } from "@/features/tracker/components/DayResetChain";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
 import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
 import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
 import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
+import { useLiveSync } from "@/hooks/use-live-sync";
 import {
   useNextResetState,
   type AccountDraftInput,
@@ -31,6 +38,7 @@ export function TrackerPageView() {
     hydrated,
     recoveredFromCorruption,
     dismissCorruptionBanner,
+    replaceState,
     addAccount,
     quickAddPreset,
     updateAccount,
@@ -54,9 +62,67 @@ export function TrackerPageView() {
   );
   const [quickModalOpen, setQuickModalOpen] = useState(false);
   const [quickAccountId, setQuickAccountId] = useState<string | null>(null);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [providerFilter, setProviderFilter] = useState<ProviderId | "all">("all");
+  const [viewMode, setViewMode] = useState<AccountsViewMode>("cards");
+  const scrollRequestIdRef = useRef(0);
 
   const locale = state.preferences.locale;
   const dict = getDictionary(locale);
+
+  const scrollToSection = useCallback(async (sectionId: string, headingId: string) => {
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+    const requestId = ++scrollRequestIdRef.current;
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    await target.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+      block: "start",
+    });
+    if (requestId !== scrollRequestIdRef.current) return;
+    document.getElementById(headingId)?.focus({ preventScroll: true });
+  }, []);
+
+  const handleJumpToSchedule = useCallback(
+    (accountId?: string) => {
+      if (accountId) {
+        selectAccount(accountId);
+      }
+      void scrollToSection("today-schedule", "today-schedule-heading");
+    },
+    [scrollToSection, selectAccount],
+  );
+
+  const handleJumpToAccounts = useCallback(() => {
+    void scrollToSection("accounts-section", "accounts-heading");
+  }, [scrollToSection]);
+
+  const handleRemoteSyncUpdate = useCallback(() => {
+    pushToast({
+      variant: "info",
+      title: dict.toasts.syncUpdatedFromOtherDevice,
+    });
+  }, [dict.toasts.syncUpdatedFromOtherDevice, pushToast]);
+
+  const handlePairedFromLink = useCallback(() => {
+    pushToast({
+      variant: "ready",
+      title: dict.toasts.syncJoined,
+    });
+  }, [dict.toasts.syncJoined, pushToast]);
+
+  const handleSyncConflict = useCallback(() => {
+    setSyncModalOpen(true);
+  }, []);
+
+  const liveSync = useLiveSync({
+    state,
+    hydrated,
+    replaceState,
+    onRemoteUpdate: handleRemoteSyncUpdate,
+    onPairedFromLink: handlePairedFromLink,
+    onConflictDetected: handleSyncConflict,
+  });
 
   useDynamicTabTitle(state.accounts, state.selectedAccountId, now);
 
@@ -155,6 +221,14 @@ export function TrackerPageView() {
   };
 
   const effectiveNow = now ?? new Date(state.updatedAt);
+  const filteredAccounts =
+    providerFilter === "all"
+      ? state.accounts
+      : state.accounts.filter((acc) => acc.provider === providerFilter);
+  const visibleAccounts =
+    filteredAccounts.length > 0 ? filteredAccounts : state.accounts;
+  const effectiveViewMode: AccountsViewMode =
+    state.accounts.length >= 3 ? viewMode : "cards";
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
@@ -162,6 +236,8 @@ export function TrackerPageView() {
         locale={locale}
         onChangeLocale={(nextLocale) => updatePreferences({ locale: nextLocale })}
         onOpenAddAccount={handleOpenAdd}
+        syncStatus={liveSync.status}
+        onOpenSync={() => setSyncModalOpen(true)}
       />
 
       {recoveredFromCorruption ? (
@@ -203,30 +279,59 @@ export function TrackerPageView() {
           />
         ) : (
           <>
-            <section className="flex flex-col gap-3">
-              <h2 className="font-display text-lg font-bold tracking-tight text-ink sm:text-xl">
-                {dict.accountsSection.title}
-              </h2>
+            <section id="accounts-section" className="flex scroll-mt-4 flex-col gap-3">
+              <AccountsToolbar
+                accounts={state.accounts}
+                locale={locale}
+                providerFilter={filteredAccounts.length > 0 ? providerFilter : "all"}
+                viewMode={effectiveViewMode}
+                onChangeProviderFilter={setProviderFilter}
+                onChangeViewMode={setViewMode}
+                onJumpToSchedule={() => handleJumpToSchedule()}
+              />
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {state.accounts.map((account) => (
-                  <AccountCard
-                    key={account.id}
-                    account={account}
-                    now={effectiveNow}
-                    locale={locale}
-                    isSelected={selectedAccount?.id === account.id}
-                    hasMultipleAccounts={state.accounts.length > 1}
-                    onSelect={() => selectAccount(account.id)}
-                    onOpenAndStart={() => handleOpenAndStart(account)}
-                    onHitLimit={() => handleHitLimit(account)}
-                    onMarkFresh={() => handleMarkFresh(account)}
-                    onSetTime={() => handleOpenQuickModal(account.id)}
-                    onEdit={() => handleOpenEdit(account)}
-                    onDelete={() => setDeletingAccount(account)}
-                  />
-                ))}
-              </div>
+              {effectiveViewMode === "compact" ? (
+                <div className="flex flex-col gap-2.5">
+                  {visibleAccounts.map((account) => (
+                    <CompactAccountRow
+                      key={account.id}
+                      account={account}
+                      now={effectiveNow}
+                      locale={locale}
+                      isSelected={selectedAccount?.id === account.id}
+                      onSelect={() => selectAccount(account.id)}
+                      onJumpToSchedule={() => handleJumpToSchedule(account.id)}
+                      onOpenAndStart={() => handleOpenAndStart(account)}
+                      onHitLimit={() => handleHitLimit(account)}
+                      onMarkFresh={() => handleMarkFresh(account)}
+                      onSetTime={() => handleOpenQuickModal(account.id)}
+                      onEdit={() => handleOpenEdit(account)}
+                      onDelete={() => setDeletingAccount(account)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {visibleAccounts.map((account) => (
+                    <AccountCard
+                      key={account.id}
+                      account={account}
+                      now={effectiveNow}
+                      locale={locale}
+                      isSelected={selectedAccount?.id === account.id}
+                      hasMultipleAccounts={state.accounts.length > 1}
+                      onSelect={() => selectAccount(account.id)}
+                      onJumpToSchedule={() => handleJumpToSchedule(account.id)}
+                      onOpenAndStart={() => handleOpenAndStart(account)}
+                      onHitLimit={() => handleHitLimit(account)}
+                      onMarkFresh={() => handleMarkFresh(account)}
+                      onSetTime={() => handleOpenQuickModal(account.id)}
+                      onEdit={() => handleOpenEdit(account)}
+                      onDelete={() => setDeletingAccount(account)}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
 
             {selectedAccount ? (
@@ -240,6 +345,7 @@ export function TrackerPageView() {
                 onChangeSleepTime={(sleepTime) =>
                   updatePreferences({ sleepTime })
                 }
+                onJumpToAccounts={handleJumpToAccounts}
               />
             ) : null}
           </>
@@ -310,6 +416,49 @@ export function TrackerPageView() {
         locale={locale}
         onClose={() => setDeletingAccount(null)}
         onConfirm={handleDelete}
+      />
+      <LiveSyncModal
+        open={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        locale={locale}
+        state={state}
+        configured={liveSync.configured}
+        session={liveSync.session}
+        status={liveSync.status}
+        lastSyncedAt={liveSync.lastSyncedAt}
+        pendingConflict={liveSync.pendingConflict}
+        onEnableLiveSync={async () => {
+          const ok = await liveSync.enableLiveSync();
+          if (ok) {
+            pushToast({ variant: "ready", title: dict.toasts.syncEnabled });
+          }
+          return ok;
+        }}
+        onJoinRoom={async (raw) => {
+          const outcome = await liveSync.joinRoomByInput(raw);
+          if (outcome === "joined") {
+            pushToast({ variant: "ready", title: dict.toasts.syncJoined });
+          }
+          return outcome;
+        }}
+        onResolveConflict={async (choice) => {
+          const ok = await liveSync.resolveConflict(choice);
+          if (ok) {
+            pushToast({ variant: "ready", title: dict.toasts.syncJoined });
+          }
+          return ok;
+        }}
+        onDisconnect={() => {
+          liveSync.disconnect();
+          pushToast({ variant: "info", title: dict.toasts.syncDisconnected });
+        }}
+        onImportState={(next) => {
+          replaceState(next);
+          pushToast({ variant: "ready", title: dict.toasts.backupImported });
+        }}
+        onExportSuccess={() => {
+          pushToast({ variant: "ready", title: dict.toasts.backupExported });
+        }}
       />
     </div>
   );

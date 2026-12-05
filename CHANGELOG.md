@@ -4,6 +4,22 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2026-12-05
+
+Sinkronkan timer kuota AI kamu secara langsung antara laptop, HP, dan perangkat lain tanpa perlu bikin akun.
+
+### Ditambahkan
+
+- **Live Sync tanpa login**: Buka **Sinkron** di header lalu pilih **Mulai di sini** untuk membuat ruang sinkron terenkripsi langsung di browser. Kunci enkripsi hanya tersimpan di perangkat kamu sendiri.
+- **Hubungkan cepat lewat QR Code, Tautan Sync, atau Kode Sync**: Scan QR Code pakai kamera HP, atau klik **Salin Tautan** / **Salin Kode** lalu pilih **Gabung ruang** di perangkat lain untuk sinkronisasi langsung dua arah.
+- **Pilihan aman saat pertama kali gabung**: Kalau perangkat yang baru gabung sudah punya timer sendiri, kamu bisa pilih mau **Pakai data ruang sync** atau **Pertahankan perangkat ini** supaya data tidak tertimpa tanpa sengaja.
+- **Status sinkron di header & tetap jalan saat offline**: Lihat status koneksi sekilas (**Sinkron**, **Tersinkron**, **Menyinkron**, **Offline**) di header. Perubahan saat offline tetap tersimpan lokal lalu otomatis tersinkron begitu koneksi balik, dan kamu bisa klik **Putuskan** kapan saja.
+- **Cadangan offline (Ekspor / Impor)**: Unduh (**Ekspor**) atau pulihkan (**Impor**) file cadangan langsung dari jendela **Live Sync**, termasuk kalau aplikasi dijalankan dalam mode lokal saja.
+
+### Ditingkatkan
+
+- **Navigasi cepat ke Jadwal Hari Ini & layout banyak akun**: Tambah tombol pintas **Jadwal Hari Ini** di atas daftar akun (plus tombol **Akun** di bagian jadwal untuk balik ke atas) serta klik strip bawah kartu akun untuk langsung loncat ke jadwalnya di HP. Saat akun sudah 3 atau lebih, tersedia tampilan **Daftar ringkas** dan filter platform agar tetap mudah dipindai.
+
 ## [0.0.1] - 2026-12-05
 
 Cek kapan kuota AI 5-jam dan 7-hari kamu reset lagi hari ini di satu halaman simpel. Tersimpan di browser, tanpa login.

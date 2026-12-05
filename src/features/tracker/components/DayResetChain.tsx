@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CalendarClock } from "lucide-react";
+import { ArrowUp, CalendarClock, History } from "lucide-react";
 import type {
   AccountConfig,
   UserPreferences,
@@ -18,6 +18,7 @@ interface DayResetChainProps {
   locale: Locale;
   onSelectAccount: (accountId: string) => void;
   onChangeSleepTime: (sleepTime: string) => void;
+  onJumpToAccounts?: () => void;
 }
 
 const SLOT_CARD_STYLES = {
@@ -40,6 +41,7 @@ export function DayResetChain({
   locale,
   onSelectAccount,
   onChangeSleepTime,
+  onJumpToAccounts,
 }: DayResetChainProps) {
   const dict = getDictionary(locale);
   const tChain = dict.dayChain;
@@ -67,10 +69,18 @@ export function DayResetChain({
   } as const;
 
   return (
-    <section className="flex flex-col gap-3">
+    <section
+      id="today-schedule"
+      aria-labelledby="today-schedule-heading"
+      className="flex scroll-mt-4 flex-col gap-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-ink sm:text-xl">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
+          <h2
+            id="today-schedule-heading"
+            tabIndex={-1}
+            className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-ink focus:outline-none sm:text-xl"
+          >
             <CalendarClock
               className="size-5 shrink-0 text-accent"
               aria-hidden="true"
@@ -82,7 +92,7 @@ export function DayResetChain({
             <div
               role="tablist"
               aria-label={tChain.titlePrefix}
-              className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-surface-muted p-0.5"
+              className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-surface-muted p-0.5"
             >
               {accounts.map((acc) => {
                 const active = acc.id === account.id;
@@ -93,7 +103,7 @@ export function DayResetChain({
                     role="tab"
                     aria-selected={active}
                     onClick={() => onSelectAccount(acc.id)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
                       active
                         ? "bg-accent text-accent-ink"
                         : "text-ink-muted hover:text-ink"
@@ -111,14 +121,30 @@ export function DayResetChain({
           )}
         </div>
 
-        <BedtimeControl
-          sleepTime={preferences.sleepTime}
-          label={tChain.bedtimeLabel}
-          infoTitle={tChain.bedtimeInfoTitle}
-          infoBody={tChain.bedtimeInfoBody}
-          closeLabel={dict.accountModal.close}
-          onChangeSleepTime={onChangeSleepTime}
-        />
+        <div className="flex items-center gap-2">
+          <BedtimeControl
+            sleepTime={preferences.sleepTime}
+            label={tChain.bedtimeLabel}
+            infoTitle={tChain.bedtimeInfoTitle}
+            infoBody={tChain.bedtimeInfoBody}
+            closeLabel={dict.accountModal.close}
+            onChangeSleepTime={onChangeSleepTime}
+          />
+
+          {accounts.length >= 2 && onJumpToAccounts ? (
+            <a
+              href="#accounts-section"
+              onClick={(e) => {
+                e.preventDefault();
+                onJumpToAccounts();
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:border-border-strong hover:text-ink"
+            >
+              <ArrowUp className="size-3.5" aria-hidden="true" />
+              <span>{dict.accountsSection.backToAccounts}</span>
+            </a>
+          ) : null}
+        </div>
       </div>
 
       <div className="nr-card flex flex-col gap-4 p-4 sm:p-5">
@@ -138,12 +164,19 @@ export function DayResetChain({
             </strong>
           </p>
 
-          {projection.drift.isDrifted ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-status-soon/40 bg-status-soon/12 px-2.5 py-1 text-xs text-status-soon">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-              {tChain.driftPrefix} +
-              {formatDurationShort(projection.drift.driftMinutes, locale)}{" "}
-              {tChain.driftMiddle}
+          {projection.drift.isDrifted && projection.drift.previousResetAt ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs text-ink-muted">
+              <History className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+              <span>
+                {tChain.driftPrefix}{" "}
+                <strong className="nr-tabular font-mono font-semibold text-ink">
+                  {formatDurationShort(projection.drift.driftMinutes, locale)}
+                </strong>{" "}
+                {tChain.driftMiddle}{" "}
+                <strong className="nr-tabular font-mono font-semibold text-ink">
+                  {formatClockHHMM(projection.drift.previousResetAt)}
+                </strong>
+              </span>
             </span>
           ) : null}
         </div>

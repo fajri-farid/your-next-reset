@@ -31,9 +31,20 @@ export interface DayProjectionSlot {
 export interface DriftSummary {
   driftMinutes: number;
   isDrifted: boolean;
+  previousResetAt: Date | null;
   sessionsBeforeSleep: number;
   hasAfterSleepOverflow: boolean;
   recoversTomorrowMorning: boolean;
+}
+
+const MAX_DRIFT_MINUTES = 6 * 60; // Gaps >= 6h are normal breaks, not schedule drift.
+
+function isSameLocalDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
 }
 
 export interface DayChainProjection {
@@ -87,18 +98,22 @@ export function projectDayResetChain(
   const bufferMs = prefs.sessionBufferMinutes * MS_PER_MINUTE;
   const slots: DayProjectionSlot[] = [];
 
-  // 1. Add already completed slots from today.
+  // 1. Add already completed slots from the same local calendar day only.
+  const sameDayCompletedSlots: DayProjectionSlot[] = [];
   for (const completed of account.state.short.todayCompletedSlots) {
     const s = new Date(completed.startedAt);
     const e = new Date(completed.endedAt);
     if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) continue;
-    slots.push({
+    if (!isSameLocalDay(e, now)) continue;
+    const slot: DayProjectionSlot = {
       index: slots.length + 1,
       startedAt: s,
       resetsAt: e,
       state: "completed",
       safePingWindow: computeSafePingWindow(s, account.shortRule),
-    });
+    };
+    slots.push(slot);
+    sameDayCompletedSlots.push(slot);
   }
 
   // 2. Add currently active / hit-limit / reset-soon slot if running.
@@ -146,15 +161,17 @@ export function projectDayResetChain(
     cursorStart = new Date(slotEnd.getTime() + bufferMs);
   }
 
-  // 4. Compute schedule drift summary only when following a prior completed session.
+  // 4. Compute schedule drift summary only when following a same-day completed session.
   let driftMinutes = 0;
+  let previousResetAt: Date | null = null;
   if (
-    account.state.short.todayCompletedSlots.length > 0 &&
+    sameDayCompletedSlots.length > 0 &&
     account.state.short.plannedStartAt &&
     derived.startedAt
   ) {
     const planned = new Date(account.state.short.plannedStartAt);
-    if (!Number.isNaN(planned.getTime())) {
+    if (!Number.isNaN(planned.getTime()) && isSameLocalDay(planned, now)) {
+      previousResetAt = planned;
       driftMinutes = Math.max(
         0,
         Math.round(
@@ -177,7 +194,8 @@ export function projectDayResetChain(
     bufferMinutes: prefs.sessionBufferMinutes,
     drift: {
       driftMinutes,
-      isDrifted: driftMinutes >= 15,
+      isDrifted: driftMinutes >= 15 && driftMinutes < MAX_DRIFT_MINUTES,
+      previousResetAt,
       sessionsBeforeSleep,
       hasAfterSleepOverflow,
       recoversTomorrowMorning: account.shortRule.triggerMode === "triggered",

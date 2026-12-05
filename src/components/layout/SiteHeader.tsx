@@ -4,12 +4,16 @@ import Link from "next/link";
 import { Clock, Plus } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { SITE_CONFIG } from "@/config/site";
+import { SyncStatusButton } from "@/features/sync/components/SyncStatusButton";
 import { getDictionary, type Locale } from "@/lib/i18n";
+import type { SyncStatus } from "@/lib/sync/types";
 
 interface SiteHeaderProps {
   locale: Locale;
   onChangeLocale: (locale: Locale) => void;
   onOpenAddAccount?: () => void;
+  syncStatus?: SyncStatus;
+  onOpenSync?: () => void;
   showBackLink?: boolean;
 }
 
@@ -17,6 +21,8 @@ export function SiteHeader({
   locale,
   onChangeLocale,
   onOpenAddAccount,
+  syncStatus,
+  onOpenSync,
   showBackLink = false,
 }: SiteHeaderProps) {
   const dict = getDictionary(locale);
@@ -51,16 +57,27 @@ export function SiteHeader({
           >
             ← {dict.backToTracker}
           </Link>
-        ) : onOpenAddAccount ? (
-          <button
-            type="button"
-            onClick={onOpenAddAccount}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            {dict.addAccount}
-          </button>
-        ) : null}
+        ) : (
+          <div className="flex items-center gap-2">
+            {onOpenSync && syncStatus ? (
+              <SyncStatusButton
+                status={syncStatus}
+                locale={locale}
+                onClick={onOpenSync}
+              />
+            ) : null}
+            {onOpenAddAccount ? (
+              <button
+                type="button"
+                onClick={onOpenAddAccount}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                {dict.addAccount}
+              </button>
+            ) : null}
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5">
           <ThemeToggle label={dict.toggleTheme} />

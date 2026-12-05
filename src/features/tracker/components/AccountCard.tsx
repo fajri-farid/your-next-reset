@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronRight } from "lucide-react";
+import { ArrowDown, CalendarClock } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PROVIDER_PRESETS } from "@/features/accounts/presets";
 import type { AccountConfig } from "@/features/accounts/types";
@@ -24,6 +24,7 @@ interface AccountCardProps {
   isSelected: boolean;
   hasMultipleAccounts: boolean;
   onSelect: () => void;
+  onJumpToSchedule: () => void;
   onOpenAndStart: () => void;
   onHitLimit: () => void;
   onMarkFresh: () => void;
@@ -43,6 +44,7 @@ export function AccountCard({
   isSelected,
   hasMultipleAccounts,
   onSelect,
+  onJumpToSchedule,
   onOpenAndStart,
   onHitLimit,
   onMarkFresh,
@@ -162,29 +164,27 @@ export function AccountCard({
         onDelete={onDelete}
       />
 
-      {hasMultipleAccounts ? (
-        <button
-          type="button"
-          aria-pressed={isSelected}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          className={`-mx-4 -mb-4 mt-1 flex items-center justify-between border-t px-4 py-2 text-left text-xs font-medium transition-colors sm:-mx-5 sm:-mb-5 sm:px-5 ${
-            isSelected
-              ? "border-accent/25 bg-accent/10 text-accent"
-              : "border-border bg-surface-muted/50 text-ink-muted hover:bg-surface-muted hover:text-ink"
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-            {isSelected ? tAcc.showingSchedule : tAcc.viewSchedule}
-          </span>
-          {!isSelected ? (
-            <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-          ) : null}
-        </button>
-      ) : null}
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        onClick={(e) => {
+          e.stopPropagation();
+          onJumpToSchedule();
+        }}
+        className={`-mx-4 -mb-4 mt-1 flex items-center justify-between border-t px-4 py-2.5 text-left text-xs font-semibold transition-colors sm:-mx-5 sm:-mb-5 sm:px-5 ${
+          hasMultipleAccounts ? "" : "md:hidden"
+        } ${
+          isSelected
+            ? "border-accent/25 bg-accent/10 text-accent hover:bg-accent/15"
+            : "border-border bg-surface-muted/50 text-ink-muted hover:bg-surface-muted hover:text-ink"
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+          {isSelected ? tAcc.showingSchedule : tAcc.viewSchedule}
+        </span>
+        <ArrowDown className="size-3.5 shrink-0" aria-hidden="true" />
+      </button>
     </article>
   );
 }
