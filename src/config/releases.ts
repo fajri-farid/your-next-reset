@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.1.0";
+export const CURRENT_VERSION = "0.1.1";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,36 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.1.0",
+    version: "0.1.1",
     date: "2026-12-05",
     isLatest: true,
+    en: {
+      summary:
+        "Install YourNextReset as an app (PWA), share cleaner link previews, and enjoy a browser tab icon that adapts to light and dark themes.",
+      added: [
+        "Added a web app manifest and full icon set (192px, 512px, maskable, and Apple icon) so YourNextReset looks clean when installed to your phone or desktop home screen.",
+        "Added OpenGraph and Twitter Card images and metadata so shared links display a clean preview card in chats and social feeds.",
+      ],
+      improved: [
+        "The browser tab favicon now switches automatically to match your active Light or Dark theme.",
+      ],
+    },
+    id: {
+      summary:
+        "Dukungan install sebagai aplikasi (PWA), pratinjau kartu tautan saat dibagikan, dan ikon tab browser yang mengikuti tema terang/gelap.",
+      added: [
+        "Menambahkan manifest web app dan set ikon lengkap (192px, 512px, maskable, serta ikon Apple) agar YourNextReset tampil rapi saat ditambahkan ke layar utama HP maupun desktop.",
+        "Menambahkan gambar dan metadata OpenGraph serta Twitter Card sehingga tautan YourNextReset menampilkan kartu pratinjau saat dibagikan.",
+      ],
+      improved: [
+        "Ikon di tab browser sekarang otomatis berganti mengikuti tema Terang atau Gelap yang aktif.",
+      ],
+    },
+  },
+  {
+    version: "0.1.0",
+    date: "2026-12-05",
+    isLatest: false,
     en: {
       summary:
         "Sync your AI quota timers live between your laptop, phone, and other devices without creating an account.",

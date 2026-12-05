@@ -4,6 +4,19 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-05
+
+Dukungan install sebagai aplikasi (PWA), pratinjau kartu tautan saat dibagikan, dan ikon tab browser yang mengikuti tema terang/gelap.
+
+### Ditambahkan
+
+- **Bisa dipasang sebagai aplikasi (PWA)**: Menambahkan manifest web app dan set ikon lengkap (`192px`, `512px`, maskable, serta ikon Apple) agar YourNextReset tampil rapi saat ditambahkan ke layar utama HP maupun desktop.
+- **Pratinjau tautan di media sosial & chat**: Menambahkan gambar dan metadata OpenGraph serta Twitter Card sehingga tautan YourNextReset menampilkan kartu pratinjau saat dibagikan.
+
+### Ditingkatkan
+
+- **Favicon mengikuti tema Terang/Gelap**: Ikon di tab browser otomatis berganti menyesuaikan tema yang aktif saat kamu menekan tombol ganti tema atau saat tema sistem perangkat berubah.
+
 ## [0.1.0] - 2026-12-05
 
 Sinkronkan timer kuota AI kamu secara langsung antara laptop, HP, dan perangkat lain tanpa perlu bikin akun.

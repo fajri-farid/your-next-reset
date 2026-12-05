@@ -4,15 +4,16 @@ import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
 const STORAGE_KEY = "color-scheme";
+type ColorScheme = "light" | "dark";
 
-function getSystemScheme(): "light" | "dark" {
+function getSystemScheme(): ColorScheme {
   if (typeof window === "undefined") return "dark";
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
 }
 
-function getStoredScheme(): "light" | "dark" | null {
+function getStoredScheme(): ColorScheme | null {
   if (typeof window === "undefined") return null;
   try {
     const val = window.localStorage.getItem(STORAGE_KEY);
@@ -22,10 +23,20 @@ function getStoredScheme(): "light" | "dark" | null {
   }
 }
 
-function applyMetaColorScheme(value: "light" | "dark" | "light dark") {
+function applyMetaColorScheme(value: ColorScheme | "light dark") {
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) {
     meta.setAttribute("content", value);
+  }
+}
+
+function applyFaviconColorScheme(scheme: ColorScheme) {
+  const favicon = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  const href = scheme === "light" ? "/icons/favicon-light.ico" : "/favicon.ico";
+
+  // Keep Next.js's fingerprint on the fallback icon until the theme changes.
+  if (favicon && favicon.getAttribute("href")?.split("?")[0] !== href) {
+    favicon.href = href;
   }
 }
 
@@ -33,14 +44,16 @@ interface ThemeToggleProps {
   label: string;
 }
 
+/** Applies the page's resolved color scheme to the theme control and tab icon. */
 export function ThemeToggle({ label }: ThemeToggleProps) {
-  const [resolvedScheme, setResolvedScheme] = useState<"light" | "dark">("dark");
+  const [resolvedScheme, setResolvedScheme] = useState<ColorScheme>("dark");
 
   useEffect(() => {
     const sync = () => {
       const stored = getStoredScheme();
       const effective = stored ?? getSystemScheme();
       applyMetaColorScheme(stored ?? "light dark");
+      applyFaviconColorScheme(effective);
       setResolvedScheme(effective);
     };
 
@@ -49,7 +62,9 @@ export function ThemeToggle({ label }: ThemeToggleProps) {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onMediaChange = () => {
       if (!getStoredScheme()) {
-        setResolvedScheme(media.matches ? "dark" : "light");
+        const effective = media.matches ? "dark" : "light";
+        applyFaviconColorScheme(effective);
+        setResolvedScheme(effective);
       }
     };
     const onStorage = (e: StorageEvent) => {
@@ -67,7 +82,7 @@ export function ThemeToggle({ label }: ThemeToggleProps) {
 
   const handleToggle = () => {
     const system = getSystemScheme();
-    const target: "light" | "dark" =
+    const target: ColorScheme =
       resolvedScheme === "dark" ? "light" : "dark";
 
     try {
@@ -82,6 +97,7 @@ export function ThemeToggle({ label }: ThemeToggleProps) {
       applyMetaColorScheme(target);
     }
 
+    applyFaviconColorScheme(target);
     setResolvedScheme(target);
   };
 

@@ -22,12 +22,30 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const siteTitle = `${SITE_CONFIG.name} — AI Quota Reset Tracker`;
+const publicSiteUrl = URL.parse(process.env.NEXT_PUBLIC_SITE_URL ?? "");
+const metadataBase =
+  publicSiteUrl?.protocol === "https:" &&
+  !publicSiteUrl.hostname.endsWith(".example.com")
+    ? new URL(publicSiteUrl.origin)
+    : undefined;
+
 export const metadata: Metadata = {
+  // Next.js can resolve the image URLs from the deployment when the site URL is absent.
+  metadataBase,
   title: {
-    default: `${SITE_CONFIG.name} — AI Quota Reset Tracker`,
+    default: siteTitle,
     template: `%s · ${SITE_CONFIG.name}`,
   },
   description: SITE_CONFIG.shortDescription,
+  openGraph: {
+    type: "website",
+    siteName: SITE_CONFIG.name,
+    title: siteTitle,
+    description: SITE_CONFIG.shortDescription,
+    url: metadataBase ? "./" : undefined,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
