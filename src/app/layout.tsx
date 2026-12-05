@@ -37,7 +37,9 @@ export const viewport: Viewport = {
 const COLOR_SCHEME_INIT_SCRIPT =
   'try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){var m=document.querySelector(\'meta[name="color-scheme"]\');if(m)m.setAttribute("content",s);}}catch(e){}';
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang={SITE_CONFIG.defaultLocale}
