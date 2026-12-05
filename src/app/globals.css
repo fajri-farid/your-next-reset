@@ -1,26 +1,310 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+
+  /* Raw Light (Warm Studio Paper) / Dark (Obsidian Telemetry) palette pairs */
+  --nr-canvas-light: #f7f4ee;
+  --nr-canvas-dark: #090b0f;
+  --nr-surface-light: #ffffff;
+  --nr-surface-dark: #11151d;
+  --nr-surface-elevated-light: #fcfbf8;
+  --nr-surface-elevated-dark: #171d29;
+  --nr-surface-muted-light: #f0ece3;
+  --nr-surface-muted-dark: #1b2231;
+
+  --nr-ink-light: #1f1d1a;
+  --nr-ink-dark: #f3f6fb;
+  --nr-ink-muted-light: #655e55;
+  --nr-ink-muted-dark: #93a0b6;
+  --nr-border-light: #e3ddd1;
+  --nr-border-dark: #242d3e;
+  --nr-border-strong-light: #c9bfb0;
+  --nr-border-strong-dark: #394864;
+
+  --nr-accent-light: #af4620;
+  --nr-accent-dark: #38bdf8;
+  --nr-accent-ink-light: #ffffff;
+  --nr-accent-ink-dark: #07131d;
+  --nr-secondary-light: #536552;
+  --nr-secondary-dark: #818cf8;
+
+  --nr-ready-light: #1c7c54;
+  --nr-ready-dark: #34d399;
+  --nr-active-light: #285fa6;
+  --nr-active-dark: #38bdf8;
+  --nr-soon-light: #9a6010;
+  --nr-soon-dark: #fbbf24;
+  --nr-limit-light: #b8332a;
+  --nr-limit-dark: #fb7185;
+
+  /* Default (Light fallback for browsers without light-dark()) */
+  --nr-canvas: var(--nr-canvas-light);
+  --nr-surface: var(--nr-surface-light);
+  --nr-surface-elevated: var(--nr-surface-elevated-light);
+  --nr-surface-muted: var(--nr-surface-muted-light);
+  --nr-ink: var(--nr-ink-light);
+  --nr-ink-muted: var(--nr-ink-muted-light);
+  --nr-border: var(--nr-border-light);
+  --nr-border-strong: var(--nr-border-strong-light);
+  --nr-accent: var(--nr-accent-light);
+  --nr-accent-ink: var(--nr-accent-ink-light);
+  --nr-secondary: var(--nr-secondary-light);
+  --nr-ready: var(--nr-ready-light);
+  --nr-active: var(--nr-active-light);
+  --nr-soon: var(--nr-soon-light);
+  --nr-limit: var(--nr-limit-light);
+
+  --nr-radius-card: 12px;
+  --nr-radius-control: 8px;
+  --nr-shadow-card: 0 1px 2px rgba(31, 29, 26, 0.05),
+    0 10px 28px rgba(31, 29, 26, 0.045);
+  --nr-shadow-popover: 0 18px 44px rgba(31, 29, 26, 0.14);
+  --nr-focus-ring: var(--nr-accent);
+
+  @media (prefers-color-scheme: dark) {
+    --nr-canvas: var(--nr-canvas-dark);
+    --nr-surface: var(--nr-surface-dark);
+    --nr-surface-elevated: var(--nr-surface-elevated-dark);
+    --nr-surface-muted: var(--nr-surface-muted-dark);
+    --nr-ink: var(--nr-ink-dark);
+    --nr-ink-muted: var(--nr-ink-muted-dark);
+    --nr-border: var(--nr-border-dark);
+    --nr-border-strong: var(--nr-border-strong-dark);
+    --nr-accent: var(--nr-accent-dark);
+    --nr-accent-ink: var(--nr-accent-ink-dark);
+    --nr-secondary: var(--nr-secondary-dark);
+    --nr-ready: var(--nr-ready-dark);
+    --nr-active: var(--nr-active-dark);
+    --nr-soon: var(--nr-soon-dark);
+    --nr-limit: var(--nr-limit-dark);
+    --nr-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset,
+      0 14px 36px rgba(0, 0, 0, 0.42);
+    --nr-shadow-popover: 0 22px 52px rgba(0, 0, 0, 0.72);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --nr-canvas: light-dark(var(--nr-canvas-light), var(--nr-canvas-dark));
+    --nr-surface: light-dark(var(--nr-surface-light), var(--nr-surface-dark));
+    --nr-surface-elevated: light-dark(
+      var(--nr-surface-elevated-light),
+      var(--nr-surface-elevated-dark)
+    );
+    --nr-surface-muted: light-dark(
+      var(--nr-surface-muted-light),
+      var(--nr-surface-muted-dark)
+    );
+    --nr-ink: light-dark(var(--nr-ink-light), var(--nr-ink-dark));
+    --nr-ink-muted: light-dark(
+      var(--nr-ink-muted-light),
+      var(--nr-ink-muted-dark)
+    );
+    --nr-border: light-dark(var(--nr-border-light), var(--nr-border-dark));
+    --nr-border-strong: light-dark(
+      var(--nr-border-strong-light),
+      var(--nr-border-strong-dark)
+    );
+    --nr-accent: light-dark(var(--nr-accent-light), var(--nr-accent-dark));
+    --nr-accent-ink: light-dark(
+      var(--nr-accent-ink-light),
+      var(--nr-accent-ink-dark)
+    );
+    --nr-secondary: light-dark(
+      var(--nr-secondary-light),
+      var(--nr-secondary-dark)
+    );
+    --nr-ready: light-dark(var(--nr-ready-light), var(--nr-ready-dark));
+    --nr-active: light-dark(var(--nr-active-light), var(--nr-active-dark));
+    --nr-soon: light-dark(var(--nr-soon-light), var(--nr-soon-dark));
+    --nr-limit: light-dark(var(--nr-limit-light), var(--nr-limit-dark));
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+    --nr-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset,
+      0 14px 36px rgba(0, 0, 0, 0.42);
+    --nr-shadow-popover: 0 22px 52px rgba(0, 0, 0, 0.72);
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+    --nr-shadow-card: 0 1px 2px rgba(31, 29, 26, 0.05),
+      0 10px 28px rgba(31, 29, 26, 0.045);
+    --nr-shadow-popover: 0 18px 44px rgba(31, 29, 26, 0.14);
+  }
+
+  accent-color: var(--nr-accent);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--nr-canvas);
+  --color-surface: var(--nr-surface);
+  --color-surface-elevated: var(--nr-surface-elevated);
+  --color-surface-muted: var(--nr-surface-muted);
+  --color-ink: var(--nr-ink);
+  --color-ink-muted: var(--nr-ink-muted);
+  --color-border: var(--nr-border);
+  --color-border-strong: var(--nr-border-strong);
+  --color-accent: var(--nr-accent);
+  --color-accent-ink: var(--nr-accent-ink);
+  --color-secondary: var(--nr-secondary);
+  --color-status-ready: var(--nr-ready);
+  --color-status-active: var(--nr-active);
+  --color-status-soon: var(--nr-soon);
+  --color-status-limit: var(--nr-limit);
+
+  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background-color: var(--nr-canvas);
+    color: var(--nr-ink);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  [role="tab"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid var(--nr-focus-ring);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.nr-card {
+  background-color: var(--nr-surface);
+  border: 1px solid var(--nr-border);
+  border-radius: var(--nr-radius-card);
+  box-shadow: var(--nr-shadow-card);
+}
+
+.nr-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <dialog> modal with top-layer transitions and scroll containment */
+dialog.nr-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(calc(100vw - 1.5rem), 32rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  background-color: var(--nr-surface);
+  color: var(--nr-ink);
+  border: 1px solid var(--nr-border);
+  border-radius: var(--nr-radius-card);
+  box-shadow: var(--nr-shadow-popover);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.nr-dialog {
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+dialog.nr-dialog[open] {
+  display: block;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.nr-dialog[open] {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@starting-style {
+  dialog.nr-dialog[open] {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.nr-dialog[open] {
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+}
+
+dialog.nr-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.nr-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(9, 11, 15, 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.nr-dialog[open]::backdrop {
+  background-color: rgba(9, 11, 15, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+@starting-style {
+  dialog.nr-dialog[open]::backdrop {
+    background-color: rgba(9, 11, 15, 0);
+  }
+}
+
+/* Native popover="manual" persistent toast stack */
+.nr-toast-layer[popover] {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  width: min(calc(100vw - 2rem), 24rem);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+.nr-toast-layer[popover]:is(:popover-open, .\:popover-open) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  opacity: 1;
+}
+
+@starting-style {
+  .nr-toast-layer[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.nr-dialog,
+  dialog.nr-dialog::backdrop,
+  .nr-toast-layer[popover] {
+    transition-duration: 80ms;
+  }
 }

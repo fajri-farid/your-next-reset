@@ -1,3 +1,10 @@
+/**
+ * Public repository safety guard.
+ *
+ * Scans staged files (when Git is present) and tracked source/config directories
+ * for accidental secrets, forbidden credential files, unsafe NEXT_PUBLIC_ keys,
+ * and local machine paths before changes are committed or published.
+ */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -168,6 +175,16 @@ function main() {
     const envExampleContent = fs.readFileSync(envExamplePath, "utf8");
     if (/AIza[0-9A-Za-z_-]{20,}/.test(envExampleContent)) {
       findings.push("Real Google API key detected in .env.example");
+    }
+    if (/sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}/.test(envExampleContent)) {
+      findings.push("Hardcoded API or GitHub token detected in .env.example");
+    }
+    if (
+      /NEXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|ADMIN_EMAIL|API_KEY)/.test(
+        envExampleContent,
+      )
+    ) {
+      findings.push("Sensitive NEXT_PUBLIC_ variable detected in .env.example");
     }
     if (
       /-----BEGIN PRIVATE KEY-----/.test(envExampleContent) &&
