@@ -1,6 +1,7 @@
 import { createAccountFromPreset } from "@/features/accounts/presets";
 import type {
   AccountConfig,
+  AccountWorkMode,
   AppStateV1,
   ProviderId,
   ShortWindowRule,
@@ -16,6 +17,14 @@ export interface AccountDraftInput {
   launcherUrl: string | null;
   shortRule: ShortWindowRule;
   weeklyRule: WeeklyWindowRule;
+  workMode?: AccountWorkMode;
+  poolName?: string | null;
+}
+
+function normalizePoolName(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 /** Appends a newly configured account and selects it immediately. */
@@ -27,6 +36,8 @@ export function addAccountState(
   const base = createAccountFromPreset(draft.provider, {
     label: draft.label,
     launcherUrl: draft.launcherUrl,
+    workMode: draft.workMode,
+    poolName: draft.poolName,
     now,
   });
   const account: AccountConfig = {
@@ -87,6 +98,33 @@ export function updateAccountState(
         launcherUrl: sanitizeLauncherUrl(draft.launcherUrl),
         shortRule: { ...draft.shortRule },
         weeklyRule: { ...draft.weeklyRule },
+        workMode: draft.workMode ?? acc.workMode ?? "relay",
+        poolName:
+          draft.poolName !== undefined
+            ? normalizePoolName(draft.poolName)
+            : (acc.poolName ?? null),
+      };
+    }),
+  };
+}
+
+/** Updates an account's multi-account coordination mode (`relay`/`parallel`/`backup`) or pool label. */
+export function updateAccountStrategyState(
+  prev: AppStateV1,
+  accountId: string,
+  patch: { workMode?: AccountWorkMode; poolName?: string | null },
+): AppStateV1 {
+  return {
+    ...prev,
+    accounts: prev.accounts.map((acc) => {
+      if (acc.id !== accountId) return acc;
+      return {
+        ...acc,
+        workMode: patch.workMode ?? acc.workMode ?? "relay",
+        poolName:
+          patch.poolName !== undefined
+            ? normalizePoolName(patch.poolName)
+            : (acc.poolName ?? null),
       };
     }),
   };

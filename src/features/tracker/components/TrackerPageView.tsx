@@ -18,6 +18,7 @@ import { CompactAccountRow } from "@/features/tracker/components/CompactAccountR
 import { DayResetChain } from "@/features/tracker/components/DayResetChain";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
 import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
+import { useBrowserNotifications } from "@/features/tracker/hooks/use-browser-notifications";
 import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
 import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
 import { useLiveSync } from "@/hooks/use-live-sync";
@@ -125,6 +126,8 @@ export function TrackerPageView() {
   });
 
   useDynamicTabTitle(state.accounts, state.selectedAccountId, now);
+  const { enabled: notificationsEnabled, toggleNotifications } =
+    useBrowserNotifications(state.accounts, now, locale);
 
   const selectedAccount =
     state.accounts.find((a) => a.id === state.selectedAccountId) ??
@@ -220,6 +223,26 @@ export function TrackerPageView() {
     setQuickModalOpen(true);
   };
 
+  const handleToggleNotifications = async () => {
+    const outcome = await toggleNotifications();
+    if (outcome === "enabled") {
+      pushToast({ variant: "ready", title: dict.reminders.notifEnabledToast });
+    } else if (outcome === "disabled") {
+      pushToast({ variant: "info", title: dict.reminders.notifDisabledToast });
+    } else if (outcome === "denied") {
+      pushToast({ variant: "limit", title: dict.reminders.notifDeniedToast });
+    } else {
+      pushToast({
+        variant: "info",
+        title: dict.reminders.notifUnsupportedToast,
+      });
+    }
+  };
+
+  const handleDownloadedIcs = () => {
+    pushToast({ variant: "ready", title: dict.reminders.icsDownloaded });
+  };
+
   const effectiveNow = now ?? new Date(state.updatedAt);
   const filteredAccounts =
     providerFilter === "all"
@@ -285,6 +308,10 @@ export function TrackerPageView() {
                 locale={locale}
                 providerFilter={filteredAccounts.length > 0 ? providerFilter : "all"}
                 viewMode={effectiveViewMode}
+                notificationsEnabled={notificationsEnabled}
+                onToggleNotifications={() => {
+                  void handleToggleNotifications();
+                }}
                 onChangeProviderFilter={setProviderFilter}
                 onChangeViewMode={setViewMode}
                 onJumpToSchedule={() => handleJumpToSchedule()}
@@ -326,6 +353,7 @@ export function TrackerPageView() {
                       onHitLimit={() => handleHitLimit(account)}
                       onMarkFresh={() => handleMarkFresh(account)}
                       onSetTime={() => handleOpenQuickModal(account.id)}
+                      onDownloadedIcs={handleDownloadedIcs}
                       onEdit={() => handleOpenEdit(account)}
                       onDelete={() => setDeletingAccount(account)}
                     />

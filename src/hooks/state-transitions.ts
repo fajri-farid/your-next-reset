@@ -3,6 +3,7 @@ export {
   deleteAccountState,
   quickAddPresetState,
   updateAccountState,
+  updateAccountStrategyState,
   updatePreferencesState,
   type AccountDraftInput,
 } from "./account-transitions";

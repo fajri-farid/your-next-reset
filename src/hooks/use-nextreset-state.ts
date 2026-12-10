@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AccountConfig,
+  AccountWorkMode,
   AppStateV1,
   ProviderId,
   UserPreferences,
@@ -22,6 +23,7 @@ import {
   quickAddPresetState,
   startShortWindowState,
   updateAccountState,
+  updateAccountStrategyState,
   updatePreferencesState,
   type AccountDraftInput,
   type StartWindowResult,
@@ -116,6 +118,18 @@ export function useNextResetState() {
   const updateAccount = useCallback(
     (accountId: string, draft: AccountDraftInput) => {
       persistNext(updateAccountState(stateRef.current, accountId, draft));
+    },
+    [persistNext],
+  );
+
+  const updateAccountStrategy = useCallback(
+    (
+      accountId: string,
+      patch: { workMode?: AccountWorkMode; poolName?: string | null },
+    ) => {
+      persistNext(
+        updateAccountStrategyState(stateRef.current, accountId, patch),
+      );
     },
     [persistNext],
   );
@@ -221,6 +235,7 @@ export function useNextResetState() {
     addAccount,
     quickAddPreset,
     updateAccount,
+    updateAccountStrategy,
     deleteAccount,
     selectAccount,
     startShortWindow,

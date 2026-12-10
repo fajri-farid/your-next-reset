@@ -29,6 +29,7 @@ interface AccountCardProps {
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  onDownloadedIcs: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -49,6 +50,7 @@ export function AccountCard({
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  onDownloadedIcs,
   onEdit,
   onDelete,
 }: AccountCardProps) {
@@ -85,11 +87,11 @@ export function AccountCard({
     <article
       onClick={onSelect}
       aria-current={isSelected ? "true" : undefined}
-      className={`nr-card relative flex cursor-pointer flex-col gap-3.5 overflow-hidden p-4 transition-all sm:p-5 ${cardHighlight}`}
+      className={`nr-card relative flex cursor-pointer flex-col gap-3.5 overflow-visible p-4 transition-all sm:p-5 ${cardHighlight}`}
     >
       {isSelected ? (
         <span
-          className="absolute inset-x-0 top-0 h-1 bg-accent"
+          className="absolute inset-x-0 top-0 h-1 rounded-t-xl bg-accent"
           aria-hidden="true"
         />
       ) : null}
@@ -151,15 +153,19 @@ export function AccountCard({
       ) : null}
 
       <AccountCardActions
+        accountId={account.id}
         accountLabel={account.label}
         hasLauncherUrl={Boolean(account.launcherUrl)}
         isReady={isReady}
         isLimit={isLimit}
+        resetsAt={shortDerived.resetsAt}
+        locale={locale}
         dict={tAcc}
         onOpenAndStart={onOpenAndStart}
         onHitLimit={onHitLimit}
         onMarkFresh={onMarkFresh}
         onSetTime={onSetTime}
+        onDownloadedIcs={onDownloadedIcs}
         onEdit={onEdit}
         onDelete={onDelete}
       />
@@ -171,7 +177,7 @@ export function AccountCard({
           e.stopPropagation();
           onJumpToSchedule();
         }}
-        className={`-mx-4 -mb-4 mt-1 flex items-center justify-between border-t px-4 py-2.5 text-left text-xs font-semibold transition-colors sm:-mx-5 sm:-mb-5 sm:px-5 ${
+        className={`-mx-4 -mb-4 mt-1 flex items-center justify-between rounded-b-xl border-t px-4 py-2.5 text-left text-xs font-semibold transition-colors sm:-mx-5 sm:-mb-5 sm:px-5 ${
           hasMultipleAccounts ? "" : "md:hidden"
         } ${
           isSelected

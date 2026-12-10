@@ -4,6 +4,9 @@ export type RoundingMode = "exact" | "floor-hour" | "ceil-hour";
 
 export type WindowTriggerMode = "triggered" | "fixed";
 
+/** Multi-account coordination mode for an account within its pool. */
+export type AccountWorkMode = "relay" | "parallel" | "backup";
+
 export type DerivedWindowStatus =
   | "READY"
   | "ACTIVE"
@@ -58,6 +61,10 @@ export interface AccountConfig {
   shortRule: ShortWindowRule;
   weeklyRule: WeeklyWindowRule;
   state: AccountWindowState;
+  /** Optional multi-account strategy mode (defaults to `"relay"` when omitted). */
+  workMode?: AccountWorkMode;
+  /** Optional user-defined pool label for grouping 3+ accounts (`null` = default pool). */
+  poolName?: string | null;
   createdAt: string;
 }
 

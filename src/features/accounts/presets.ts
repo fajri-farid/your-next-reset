@@ -2,6 +2,7 @@ import { sanitizeLauncherUrl } from "@/lib/time/url-safety";
 import type {
   AccountConfig,
   AccountWindowState,
+  AccountWorkMode,
   ProviderId,
   ProviderPreset,
   UserPreferences,
@@ -87,6 +88,8 @@ export interface CreateAccountOptions {
   id?: string;
   label?: string;
   launcherUrl?: string | null;
+  workMode?: AccountWorkMode;
+  poolName?: string | null;
   now?: Date;
 }
 
@@ -111,6 +114,10 @@ export function createAccountFromPreset(
       ? preset.launcherUrl
       : sanitizeLauncherUrl(options.launcherUrl);
 
+  const trimmedPool = options.poolName?.trim();
+  const poolName =
+    trimmedPool && trimmedPool.length > 0 ? trimmedPool.slice(0, 24) : null;
+
   return {
     id,
     provider,
@@ -119,6 +126,8 @@ export function createAccountFromPreset(
     shortRule: { ...preset.shortRule },
     weeklyRule: { ...preset.weeklyRule },
     state: createEmptyWindowState(),
+    workMode: options.workMode ?? "relay",
+    poolName,
     createdAt: now.toISOString(),
   };
 }

@@ -9,18 +9,23 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import type { Dictionary } from "@/lib/i18n";
+import { ReminderMenuButton } from "@/features/tracker/components/ReminderMenuButton";
+import { getDictionary, type Dictionary, type Locale } from "@/lib/i18n";
 
 interface AccountCardActionsProps {
+  accountId: string;
   accountLabel: string;
   hasLauncherUrl: boolean;
   isReady: boolean;
   isLimit: boolean;
+  resetsAt: Date | null;
+  locale: Locale;
   dict: Dictionary["accountsSection"];
   onOpenAndStart: () => void;
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  onDownloadedIcs: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -30,18 +35,24 @@ interface AccountCardActionsProps {
  * quick time adjustment, edit button, and delete modal trigger.
  */
 export function AccountCardActions({
+  accountId,
   accountLabel,
   hasLauncherUrl,
   isReady,
   isLimit,
+  resetsAt,
+  locale,
   dict,
   onOpenAndStart,
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  onDownloadedIcs,
   onEdit,
   onDelete,
 }: AccountCardActionsProps) {
+  const reminderDict = getDictionary(locale).reminders;
+
   return (
     <div
       className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1"
@@ -107,11 +118,23 @@ export function AccountCardActions({
       </div>
 
       <div className="flex items-center gap-1">
+        {resetsAt ? (
+          <ReminderMenuButton
+            accountLabel={accountLabel}
+            eventTitle={`${accountLabel} — ${reminderDict.eventResetSuffix}`}
+            startAt={resetsAt}
+            uidSeed={`${accountId}-reset`}
+            locale={locale}
+            compact
+            onDownloadedIcs={onDownloadedIcs}
+          />
+        ) : null}
+
         <button
           type="button"
           onClick={onEdit}
           aria-label={`${dict.editAccount} ${accountLabel}`}
-          className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+          className="min-h-7 min-w-7 cursor-pointer rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
         >
           <Pencil className="size-3.5" aria-hidden="true" />
         </button>

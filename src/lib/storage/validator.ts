@@ -4,6 +4,7 @@ import {
 } from "@/features/accounts/presets";
 import type {
   AccountConfig,
+  AccountWorkMode,
   AppStateV1,
   CompletedSlot,
   ProviderId,
@@ -22,7 +23,19 @@ import type { StorageLoadResult } from "./adapter";
 const VALID_PROVIDERS = new Set<ProviderId>(["claude", "chatgpt", "antigravity"]);
 const VALID_ROUNDINGS = new Set<RoundingMode>(["exact", "floor-hour", "ceil-hour"]);
 const VALID_TRIGGERS = new Set<WindowTriggerMode>(["triggered", "fixed"]);
+const VALID_WORK_MODES = new Set<AccountWorkMode>([
+  "relay",
+  "parallel",
+  "backup",
+]);
 const VALID_BUFFERS = new Set<0 | 15 | 30>([0, 15, 30]);
+
+/** Sanitizes an optional pool label by stripping control characters and enforcing max length. */
+function sanitizePoolName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
+  return cleaned.length > 0 ? cleaned : null;
+}
 
 export function createDefaultAppState(now: Date = new Date()): AppStateV1 {
   return {
@@ -137,6 +150,12 @@ function sanitizeAccount(raw: unknown, fallbackNow: Date): AccountConfig | null 
         hitLimitAt: sanitizeIso(rawWeeklyRuntime.hitLimitAt),
       },
     },
+    workMode:
+      typeof raw.workMode === "string" &&
+      VALID_WORK_MODES.has(raw.workMode as AccountWorkMode)
+        ? (raw.workMode as AccountWorkMode)
+        : "relay",
+    poolName: sanitizePoolName(raw.poolName),
     createdAt: sanitizeIso(raw.createdAt) ?? fallbackNow.toISOString(),
   };
 }

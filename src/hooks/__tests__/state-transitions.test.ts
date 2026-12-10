@@ -8,6 +8,7 @@ import {
   markHitLimitState,
   quickAddPresetState,
   startShortWindowState,
+  updateAccountStrategyState,
 } from "../state-transitions";
 
 describe("pure state transitions", () => {
@@ -70,5 +71,23 @@ describe("pure state transitions", () => {
     const deleted = deleteAccountState(fresh, second.account.id);
     expect(deleted.accounts).toHaveLength(1);
     expect(deleted.selectedAccountId).toBe(first.account.id);
+  });
+
+  it("updates account workMode and poolName cleanly via updateAccountStrategyState", () => {
+    const now = new Date("2026-12-06T08:00:00Z");
+    const added = quickAddPresetState(createDefaultAppState(now), "claude", now);
+
+    const updated = updateAccountStrategyState(added.next, added.account.id, {
+      workMode: "parallel",
+      poolName: "  Coding  ",
+    });
+    expect(updated.accounts[0]?.workMode).toBe("parallel");
+    expect(updated.accounts[0]?.poolName).toBe("Coding");
+
+    const clearedPool = updateAccountStrategyState(updated, added.account.id, {
+      poolName: "   ",
+    });
+    expect(clearedPool.accounts[0]?.workMode).toBe("parallel");
+    expect(clearedPool.accounts[0]?.poolName).toBeNull();
   });
 });

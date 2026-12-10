@@ -76,7 +76,47 @@ describe("StorageAdapter & validator", () => {
     expect(result.state.accounts[0].launcherUrl).toBeNull();
     expect(result.state.accounts[0].shortRule.durationMinutes).toBe(30);
     expect(result.state.accounts[0].weeklyRule.durationDays).toBe(30);
+    expect(result.state.accounts[0].workMode).toBe("relay");
+    expect(result.state.accounts[0].poolName).toBeNull();
     expect(result.state.preferences.sleepTime).toBe("23:00");
     expect(result.state.preferences.sessionBufferMinutes).toBe(0);
+  });
+
+  it("validates workMode and sanitizes poolName with length and control-char bounds", () => {
+    const raw = JSON.stringify({
+      schemaVersion: 1,
+      selectedAccountId: "a1",
+      preferences: { locale: "en", sleepTime: "23:00", wakeTime: "06:00", sessionBufferMinutes: 0, autoSyncWeeklyOnShortStart: true },
+      accounts: [
+        {
+          id: "a1",
+          provider: "claude",
+          label: "Claude A",
+          workMode: "backup",
+          poolName: "  Coding\u0007 Pool Super Long Name Exceeding Limit  ",
+          shortRule: { durationMinutes: 300, triggerMode: "triggered", rounding: "floor-hour" },
+          weeklyRule: { enabled: true, durationDays: 7, triggerMode: "triggered" },
+          state: { short: {}, weekly: {} },
+          createdAt: "2026-12-06T00:00:00.000Z",
+        },
+        {
+          id: "a2",
+          provider: "chatgpt",
+          label: "ChatGPT",
+          workMode: "invalid-mode",
+          poolName: "   ",
+          shortRule: { durationMinutes: 300, triggerMode: "triggered", rounding: "exact" },
+          weeklyRule: { enabled: true, durationDays: 7, triggerMode: "triggered" },
+          state: { short: {}, weekly: {} },
+          createdAt: "2026-12-06T00:00:00.000Z",
+        },
+      ],
+    });
+
+    const result = validateAndNormalizeState(raw);
+    expect(result.state.accounts[0].workMode).toBe("backup");
+    expect(result.state.accounts[0].poolName).toBe("Coding Pool Super Long N");
+    expect(result.state.accounts[1].workMode).toBe("relay");
+    expect(result.state.accounts[1].poolName).toBeNull();
   });
 });

@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowDown, CalendarClock, LayoutGrid, List } from "lucide-react";
+import {
+  ArrowDown,
+  Bell,
+  BellRing,
+  CalendarClock,
+  LayoutGrid,
+  List,
+} from "lucide-react";
 import { PROVIDER_PRESETS } from "@/features/accounts/presets";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
 import { getDictionary, type Locale } from "@/lib/i18n";
@@ -12,6 +19,8 @@ interface AccountsToolbarProps {
   locale: Locale;
   providerFilter: ProviderId | "all";
   viewMode: AccountsViewMode;
+  notificationsEnabled: boolean;
+  onToggleNotifications: () => void;
   onChangeProviderFilter: (filter: ProviderId | "all") => void;
   onChangeViewMode: (mode: AccountsViewMode) => void;
   onJumpToSchedule: () => void;
@@ -29,11 +38,15 @@ export function AccountsToolbar({
   locale,
   providerFilter,
   viewMode,
+  notificationsEnabled,
+  onToggleNotifications,
   onChangeProviderFilter,
   onChangeViewMode,
   onJumpToSchedule,
 }: AccountsToolbarProps) {
-  const tAcc = getDictionary(locale).accountsSection;
+  const dict = getDictionary(locale);
+  const tAcc = dict.accountsSection;
+  const tRem = dict.reminders;
   const showScaleControls = accounts.length >= 3;
 
   const providerCounts = PROVIDER_ORDER.map((provider) => ({
@@ -99,6 +112,24 @@ export function AccountsToolbar({
               </button>
             </div>
           ) : null}
+
+          <button
+            type="button"
+            aria-pressed={notificationsEnabled}
+            onClick={onToggleNotifications}
+            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              notificationsEnabled
+                ? "border-accent/55 bg-accent/12 text-accent hover:bg-accent/18"
+                : "border-border bg-surface-elevated text-ink-muted hover:border-accent/60 hover:text-ink"
+            }`}
+          >
+            {notificationsEnabled ? (
+              <BellRing className="size-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Bell className="size-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{notificationsEnabled ? tRem.notifOn : tRem.notifEnable}</span>
+          </button>
 
           <a
             href="#today-schedule"

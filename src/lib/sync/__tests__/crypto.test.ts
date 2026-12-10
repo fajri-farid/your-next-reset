@@ -52,6 +52,8 @@ describe("sync E2EE crypto", () => {
           hitLimitAt: null,
         },
       },
+      workMode: "relay",
+      poolName: null,
       createdAt: "2026-12-05T08:00:00.000Z",
     });
 

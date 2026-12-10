@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.1.1";
+export const CURRENT_VERSION = "0.2.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,30 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "0.2.0",
+    date: "2026-12-06",
+    isLatest: true,
+    en: {
+      summary:
+        "Set 1-click Google Calendar / .ics reminders and desktop browser alerts for quota resets.",
+      added: [
+        "Click the calendar icon on any active/limit card to add your reset time directly to Google Calendar or download an offline-proof Apple / Outlook (.ics) reminder.",
+        "Turn on desktop browser Alerts above your accounts list to get notified automatically when a quota resets to READY or enters RESET SOON.",
+      ],
+    },
+    id: {
+      summary:
+        "Pasang pengingat 1-klik ke Google Calendar / .ics dan notifikasi browser desktop untuk jadwal reset kuota.",
+      added: [
+        "Klik ikon kalender di kartu akun aktif/limit untuk langsung menambah jadwal reset ke Google Calendar atau mengunduh file Apple / Outlook (.ics) yang tetap berbunyi saat offline.",
+        "Aktifkan tombol Notifikasi di atas daftar akun untuk menerima peringatan browser desktop otomatis saat kuota kembali READY atau memasuki RESET SOON.",
+      ],
+    },
+  },
+  {
     version: "0.1.1",
     date: "2026-12-05",
-    isLatest: true,
+    isLatest: false,
     en: {
       summary:
         "Install YourNextReset as an app (PWA), share cleaner link previews, and enjoy a browser tab icon that adapts to light and dark themes.",

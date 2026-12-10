@@ -114,6 +114,8 @@ export function AccountFormModal({
           durationDays: 7,
           triggerMode,
         },
+        workMode: editingAccount?.workMode ?? "relay",
+        poolName: editingAccount?.poolName ?? null,
       },
       editingAccount?.id ?? null,
     );

@@ -4,6 +4,15 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-06
+
+Pengingat jadwal reset 1-klik ke Google Calendar / `.ics` dan notifikasi browser desktop.
+
+### Ditambahkan
+
+- **Pengingat 1-Klik ke Google Calendar & `.ics`**: Klik ikon kalender di kartu akun aktif/limit untuk langsung menambah jadwal reset ke **Google Calendar** atau mengunduh file **Apple / Outlook (`.ics`)** agar alarm HP tetap bunyi tepat waktu walau browser ditutup dan offline.
+- **Notifikasi Browser Desktop**: Aktifkan tombol **Notifikasi** di atas daftar akun untuk menerima peringatan langsung di browser saat kuota berubah menjadi `READY` atau memasuki `RESET SOON`.
+
 ## [0.1.1] - 2026-12-05
 
 Dukungan install sebagai aplikasi (PWA), pratinjau kartu tautan saat dibagikan, dan ikon tab browser yang mengikuti tema terang/gelap.
