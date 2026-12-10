@@ -4,6 +4,25 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-10
+
+Live Sync lintas perangkat lebih andal dengan tombol manual **Ambil terbaru** / **Kirim data ini** serta info waktu real **Terakhir dikirim** & **Terakhir sinkron**.
+
+### Ditambahkan
+
+- **Tombol Sync Manual (Ambil terbaru & Kirim data ini)**: Buka **Live Sync** di header lalu pakai **Ambil terbaru** untuk menarik data cloud terbaru atau **Kirim data ini** untuk memastikan data perangkat saat ini langsung terkirim ke perangkat lain.
+- **Waktu Real Terakhir Dikirim & Terakhir Sinkron**: Modal **Live Sync** kini menampilkan jam asli **Terakhir dikirim** dan **Terakhir sinkron** secara terpisah (tersimpan lintas reload) agar kamu tidak bingung kapan data benar-benar berubah.
+
+### Ditingkatkan
+
+- **Auto-Sync Lebih Hemat & Responsif**: Koneksi realtime otomatis dijeda setelah 60 detik di background lalu tersambung ulang saat tab dibuka kembali, dan perubahan cepat digabungkan menjadi satu kiriman agar lebih hemat kuota serta baterai.
+- **Status Koneksi Jujur di Modal Sync**: Badge status di dalam modal **Live Sync** kini menampilkan kondisi sebenarnya (**Live**, **Menyinkron**, **Offline**, atau **Kendala sync**).
+
+### Diperbaiki
+
+- **Anti Timpa Data Lama Saat Reload**: Membuka ulang atau me-reload perangkat lain tidak lagi menimpa perubahan terbaru di cloud dengan data lokal lama.
+- **Toleran Beda Jam Antar Perangkat & Flush Sebelum Tutup Tab**: Perubahan dari perangkat lain tetap diterima meski jam lokal antar perangkat sedikit berbeda, dan perubahan cepat langsung dikirim sebelum tab ditutup atau layar dikunci.
+
 ## [0.2.0] - 2026-12-06
 
 Pengingat jadwal reset 1-klik ke Google Calendar / `.ics` dan notifikasi browser desktop.

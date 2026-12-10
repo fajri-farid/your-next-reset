@@ -15,6 +15,33 @@ export interface SyncCredentials {
 export interface SyncSession extends SyncCredentials {
   deviceId: string;
   pairedAt: string;
+  /** ISO `AppStateV1.updatedAt` of the last state confirmed synced with the room. */
+  lastSyncedStateUpdatedAt?: string | null;
+  /** Epoch milliseconds (`updatedAtMs`) of the latest cloud snapshot seen or written. */
+  lastCloudUpdatedAtMs?: number | null;
+  /** Epoch milliseconds when this device last successfully pushed data to the room. */
+  lastPushedAtMs?: number | null;
+  /** Epoch milliseconds when this device last successfully synced with the room (pull or push). */
+  lastSyncedAtMs?: number | null;
+}
+
+/**
+ * Real transfer timestamps shown in the Live Sync panel so users can verify
+ * both when this device last sent data and when it last synced with the cloud.
+ */
+export type SyncActivityKind = "pulled" | "pushed" | "up_to_date";
+
+export interface SyncActivity {
+  kind: SyncActivityKind;
+  /** Real timestamp of the cloud snapshot (`updatedAtMs`), not a synthetic local clock tick. */
+  cloudUpdatedAt: Date;
+}
+
+export interface SyncTimestamps {
+  /** Last time this device successfully pushed data to Firestore (`null` if never sent). */
+  lastSentAt: Date | null;
+  /** Last time this device successfully synced with Firestore (`null` if not synced yet). */
+  lastSyncedAt: Date | null;
 }
 
 /**

@@ -61,6 +61,9 @@ export async function getFirebaseServices(): Promise<FirebaseServices> {
 
       const app = getApps().length > 0 ? getApp() : initializeApp(config);
       const auth = getAuth(app);
+      // Wait for persisted IndexedDB auth state before deciding whether a new
+      // anonymous sign-in is needed, avoiding redundant sessions on every reload.
+      await auth.authStateReady();
       if (!auth.currentUser) {
         await signInAnonymously(auth);
       }

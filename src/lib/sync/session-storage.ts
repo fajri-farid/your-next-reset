@@ -63,6 +63,25 @@ export function loadSyncSession(): SyncSession | null {
         typeof record.pairedAt === "string"
           ? record.pairedAt
           : new Date().toISOString(),
+      lastSyncedStateUpdatedAt:
+        typeof record.lastSyncedStateUpdatedAt === "string"
+          ? record.lastSyncedStateUpdatedAt
+          : null,
+      lastCloudUpdatedAtMs:
+        typeof record.lastCloudUpdatedAtMs === "number" &&
+        Number.isFinite(record.lastCloudUpdatedAtMs)
+          ? record.lastCloudUpdatedAtMs
+          : null,
+      lastPushedAtMs:
+        typeof record.lastPushedAtMs === "number" &&
+        Number.isFinite(record.lastPushedAtMs)
+          ? record.lastPushedAtMs
+          : null,
+      lastSyncedAtMs:
+        typeof record.lastSyncedAtMs === "number" &&
+        Number.isFinite(record.lastSyncedAtMs)
+          ? record.lastSyncedAtMs
+          : null,
     };
   } catch {
     return null;
@@ -72,12 +91,24 @@ export function loadSyncSession(): SyncSession | null {
 /**
  * Persists a validated Live Sync session into `localStorage`.
  */
-export function saveSyncSession(credentials: SyncCredentials): SyncSession {
+export function saveSyncSession(
+  credentials: SyncCredentials,
+  checkpoint?: {
+    lastSyncedStateUpdatedAt?: string | null;
+    lastCloudUpdatedAtMs?: number | null;
+    lastPushedAtMs?: number | null;
+    lastSyncedAtMs?: number | null;
+  },
+): SyncSession {
   const session: SyncSession = {
     roomId: credentials.roomId,
     secretKey: credentials.secretKey,
     deviceId: getOrCreateDeviceId(),
     pairedAt: new Date().toISOString(),
+    lastSyncedStateUpdatedAt: checkpoint?.lastSyncedStateUpdatedAt ?? null,
+    lastCloudUpdatedAtMs: checkpoint?.lastCloudUpdatedAtMs ?? null,
+    lastPushedAtMs: checkpoint?.lastPushedAtMs ?? null,
+    lastSyncedAtMs: checkpoint?.lastSyncedAtMs ?? null,
   };
 
   if (typeof window !== "undefined") {
@@ -91,6 +122,47 @@ export function saveSyncSession(credentials: SyncCredentials): SyncSession {
     }
   }
   return session;
+}
+
+/**
+ * Updates the persisted sync checkpoint (`lastSyncedStateUpdatedAt`, `lastCloudUpdatedAtMs`,
+ * `lastPushedAtMs`, and `lastSyncedAtMs`) so reloads preserve real transfer history and
+ * accurately detect unpushed offline edits.
+ */
+export function updateSyncSessionCheckpoint(
+  session: SyncSession,
+  patch: {
+    lastSyncedStateUpdatedAt: string;
+    lastCloudUpdatedAtMs: number;
+    lastPushedAtMs?: number | null;
+    lastSyncedAtMs?: number | null;
+  },
+): SyncSession {
+  const updated: SyncSession = {
+    ...session,
+    lastSyncedStateUpdatedAt: patch.lastSyncedStateUpdatedAt,
+    lastCloudUpdatedAtMs: patch.lastCloudUpdatedAtMs,
+    lastPushedAtMs:
+      patch.lastPushedAtMs !== undefined
+        ? patch.lastPushedAtMs
+        : session.lastPushedAtMs ?? null,
+    lastSyncedAtMs:
+      patch.lastSyncedAtMs !== undefined
+        ? patch.lastSyncedAtMs
+        : session.lastSyncedAtMs ?? null,
+  };
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        SYNC_SESSION_STORAGE_KEY,
+        JSON.stringify(updated),
+      );
+    } catch {
+      // Ignore storage quota / privacy mode errors gracefully.
+    }
+  }
+  return updated;
 }
 
 /**

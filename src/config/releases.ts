@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.2.0";
+export const CURRENT_VERSION = "0.2.1";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,46 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "0.2.1",
+    date: "2026-12-10",
+    isLatest: true,
+    en: {
+      summary:
+        "More reliable Live Sync across devices with manual Pull / Push controls and real Last sent & Last synced timestamps.",
+      added: [
+        "Added Pull latest and Push this device buttons inside the Live Sync modal so you can force-fetch or force-send timers anytime.",
+        "Added separate real Last sent and Last synced timestamps inside the Live Sync modal so you always know when your device last pushed or synced with the cloud.",
+      ],
+      improved: [
+        "Live Sync now pauses idle background connections after 60 seconds, resumes automatically when you return to the tab, and coalesces rapid edits into a single write to stay fast and lightweight.",
+        "The Live Sync modal status pill now accurately reflects Live, Syncing, Offline, and Sync issue states.",
+      ],
+      fixed: [
+        "Fixed an issue where reopening a paired device could overwrite newer changes from another device with stale local data.",
+        "Fixed silent sync drops when two devices had slightly different system clocks, and ensured updates are flushed before closing or backgrounding a tab.",
+      ],
+    },
+    id: {
+      summary:
+        "Live Sync lintas perangkat lebih andal dengan tombol manual Ambil terbaru / Kirim data ini serta jam Terakhir dikirim & Terakhir sinkron yang real.",
+      added: [
+        "Menambahkan tombol Ambil terbaru dan Kirim data ini di dalam modal Live Sync agar kamu bisa menarik atau mengirim data timer kapan saja secara manual.",
+        "Menambahkan info waktu real Terakhir dikirim dan Terakhir sinkron secara terpisah di modal Live Sync supaya selalu jelas kapan perangkat terakhir mengirim atau menerima data.",
+      ],
+      improved: [
+        "Live Sync kini menjeda koneksi otomatis setelah 60 detik di background, menyambung ulang saat tab dibuka lagi, dan menggabungkan edit cepat menjadi satu kiriman agar lebih hemat kuota & baterai.",
+        "Badge status di dalam modal Live Sync sekarang mencerminkan kondisi asli (Live, Menyinkron, Offline, dan Kendala sync).",
+      ],
+      fixed: [
+        "Memperbaiki masalah di mana membuka ulang perangkat lain bisa menimpa perubahan terbaru dengan data lokal yang lebih lama.",
+        "Memperbaiki update dari perangkat lain yang sebelumnya bisa terabaikan saat jam antar perangkat sedikit berbeda, serta memastikan perubahan sempat terkirim sebelum tab ditutup.",
+      ],
+    },
+  },
+  {
     version: "0.2.0",
     date: "2026-12-06",
-    isLatest: true,
+    isLatest: false,
     en: {
       summary:
         "Set 1-click Google Calendar / .ics reminders and desktop browser alerts for quota resets.",

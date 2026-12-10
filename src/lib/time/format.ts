@@ -52,6 +52,23 @@ export function formatWeekdayClock(
 }
 
 /**
+ * Formats a sync timestamp concisely: `HH:MM` when on the same local calendar day
+ * as `now`, or short weekday + clock (`Thu, 10:00` / `Kam, 10.00`) for earlier days.
+ */
+export function formatSyncTimestamp(
+  date: Date,
+  now: Date = new Date(),
+  locale: "en" | "id" = "en",
+): string {
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  return isSameDay ? formatClockHHMM(date) : formatWeekdayClock(date, locale);
+}
+
+/**
  * Formats a remaining duration in milliseconds into zero-padded `HH:MM:SS`.
  */
 export function formatCountdown(remainingMs: number): string {

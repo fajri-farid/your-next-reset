@@ -119,6 +119,8 @@ export async function subscribeToEncryptedRoom(
     doc(db, SYNC_COLLECTION, credentials.roomId),
     (snapshot) => {
       if (cancelled || !snapshot.exists()) return;
+      // Skip unconfirmed local optimistic writes emitted by the Firestore SDK.
+      if (snapshot.metadata.hasPendingWrites) return;
       const data = snapshot.data();
 
       // Ignore our own writes echoed back by Firestore to prevent sync loops.

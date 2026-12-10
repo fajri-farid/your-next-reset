@@ -3,9 +3,19 @@
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import type { AppStateV1 } from "@/features/accounts/types";
-import type { JoinRoomOutcome } from "@/hooks/use-live-sync";
+import type {
+  JoinRoomOutcome,
+  ManualPullOutcome,
+  ManualPushOutcome,
+} from "@/hooks/use-live-sync";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import type { PendingJoinConflict, SyncSession, SyncStatus } from "@/lib/sync/types";
+import type {
+  PendingJoinConflict,
+  SyncActivity,
+  SyncSession,
+  SyncStatus,
+  SyncTimestamps,
+} from "@/lib/sync/types";
 import { SyncBackupSection } from "./SyncBackupSection";
 import { SyncConflictPanel } from "./SyncConflictPanel";
 import { SyncConnectedPanel } from "./SyncConnectedPanel";
@@ -19,11 +29,14 @@ interface LiveSyncModalProps {
   configured: boolean;
   session: SyncSession | null;
   status: SyncStatus;
-  lastSyncedAt: Date | null;
+  syncActivity: SyncActivity | null;
+  syncTimestamps: SyncTimestamps;
   pendingConflict: PendingJoinConflict | null;
   onEnableLiveSync: () => Promise<boolean>;
   onJoinRoom: (rawInput: string) => Promise<JoinRoomOutcome>;
   onResolveConflict: (choice: "use_remote" | "use_local" | "cancel") => Promise<boolean>;
+  onPullNow: () => Promise<ManualPullOutcome>;
+  onPushNow: () => Promise<ManualPushOutcome>;
   onDisconnect: () => void;
   onImportState: (next: AppStateV1) => void;
   onExportSuccess: () => void;
@@ -41,11 +54,14 @@ export function LiveSyncModal({
   configured,
   session,
   status,
-  lastSyncedAt,
+  syncActivity,
+  syncTimestamps,
   pendingConflict,
   onEnableLiveSync,
   onJoinRoom,
   onResolveConflict,
+  onPullNow,
+  onPushNow,
   onDisconnect,
   onImportState,
   onExportSuccess,
@@ -53,6 +69,7 @@ export function LiveSyncModal({
   const dict = getDictionary(locale).sync;
   const [errorText, setErrorText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [manualAction, setManualAction] = useState<"pull" | "push" | null>(null);
 
   const handleEnable = async () => {
     setErrorText(null);
@@ -88,6 +105,28 @@ export function LiveSyncModal({
     setBusy(false);
   };
 
+  const handlePullNow = async () => {
+    setErrorText(null);
+    setManualAction("pull");
+    const outcome = await onPullNow();
+    setManualAction(null);
+    if (outcome === "decrypt_failed") {
+      setErrorText(dict.errorDecrypt);
+    } else if (outcome === "error" || outcome === "offline") {
+      setErrorText(dict.errorGeneric);
+    }
+  };
+
+  const handlePushNow = async () => {
+    setErrorText(null);
+    setManualAction("push");
+    const outcome = await onPushNow();
+    setManualAction(null);
+    if (outcome === "error" || outcome === "offline") {
+      setErrorText(dict.errorGeneric);
+    }
+  };
+
   return (
     <Dialog open={open} onClose={onClose} title={dict.modalTitle} closeLabel={dict.close}>
       <div className="flex flex-col">
@@ -107,7 +146,12 @@ export function LiveSyncModal({
             <SyncConnectedPanel
               locale={locale}
               session={session}
-              lastSyncedAt={lastSyncedAt}
+              status={status}
+              syncActivity={syncActivity}
+              syncTimestamps={syncTimestamps}
+              manualAction={manualAction}
+              onPullNow={() => void handlePullNow()}
+              onPushNow={() => void handlePushNow()}
               onDisconnect={onDisconnect}
             />
           ) : (

@@ -453,7 +453,8 @@ export function TrackerPageView() {
         configured={liveSync.configured}
         session={liveSync.session}
         status={liveSync.status}
-        lastSyncedAt={liveSync.lastSyncedAt}
+        syncActivity={liveSync.syncActivity}
+        syncTimestamps={liveSync.syncTimestamps}
         pendingConflict={liveSync.pendingConflict}
         onEnableLiveSync={async () => {
           const ok = await liveSync.enableLiveSync();
@@ -476,12 +477,35 @@ export function TrackerPageView() {
           }
           return ok;
         }}
+        onPullNow={async () => {
+          const outcome = await liveSync.pullNow();
+          if (outcome === "pulled") {
+            pushToast({ variant: "ready", title: dict.toasts.syncPulled });
+          } else if (outcome === "up_to_date" || outcome === "empty") {
+            pushToast({ variant: "info", title: dict.toasts.syncUpToDate });
+          } else {
+            pushToast({ variant: "limit", title: dict.toasts.syncActionFailed });
+          }
+          return outcome;
+        }}
+        onPushNow={async () => {
+          const outcome = await liveSync.pushNow();
+          if (outcome === "pushed") {
+            pushToast({ variant: "ready", title: dict.toasts.syncPushed });
+          } else {
+            pushToast({ variant: "limit", title: dict.toasts.syncActionFailed });
+          }
+          return outcome;
+        }}
         onDisconnect={() => {
           liveSync.disconnect();
           pushToast({ variant: "info", title: dict.toasts.syncDisconnected });
         }}
         onImportState={(next) => {
-          replaceState(next);
+          replaceState({
+            ...next,
+            updatedAt: new Date().toISOString(),
+          });
           pushToast({ variant: "ready", title: dict.toasts.backupImported });
         }}
         onExportSuccess={() => {
