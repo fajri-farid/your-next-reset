@@ -17,6 +17,7 @@ import {
 import {
   computeSyncedPayloadFingerprint,
   decideRemoteSnapshotApplication,
+  decideTwoWaySyncAction,
   mergeRemoteStatePreservingSelection,
   type RemoteSyncSource,
 } from "@/lib/sync/reconcile";
@@ -52,6 +53,15 @@ export type ManualPullOutcome =
   | "error";
 
 export type ManualPushOutcome = "pushed" | "offline" | "error";
+
+export type ManualSyncOutcome =
+  | "pulled"
+  | "pushed"
+  | "up_to_date"
+  | "not_connected"
+  | "offline"
+  | "decrypt_failed"
+  | "error";
 
 interface UseLiveSyncOptions {
   state: AppStateV1;
@@ -796,6 +806,125 @@ export function useLiveSync({
     });
   }, [pushStateToRoom, replaceState]);
 
+  const syncNow = useCallback(async (): Promise<ManualSyncOutcome> => {
+    const activeSession = sessionRef.current;
+    if (!configured || !activeSession) return "not_connected";
+    if (isBrowserOffline()) {
+      setStatus("offline");
+      return "offline";
+    }
+
+    const hadPendingTimer = pendingPushTimerRef.current !== null;
+    if (pendingPushTimerRef.current !== null) {
+      window.clearTimeout(pendingPushTimerRef.current);
+      pendingPushTimerRef.current = null;
+    }
+
+    setStatus("syncing");
+
+    try {
+      const fetched = await fetchEncryptedRoom(activeSession);
+      if (fetched.decryptFailed) {
+        setStatus("error");
+        return "decrypt_failed";
+      }
+
+      const localState = stateRef.current;
+      const currentFingerprint = computeSyncedPayloadFingerprint(localState);
+      const hasUnpushedLocalEdits =
+        hadPendingTimer ||
+        needsRetryPushRef.current ||
+        (lastSyncedFingerprintRef.current !== null &&
+          currentFingerprint !== lastSyncedFingerprintRef.current) ||
+        (Boolean(activeSession.lastSyncedStateUpdatedAt) &&
+          localState.updatedAt !== activeSession.lastSyncedStateUpdatedAt);
+
+      const remoteState = fetched.exists ? fetched.state : null;
+      const cloudMs =
+        fetched.updatedAtMs ??
+        (remoteState ? Date.parse(remoteState.updatedAt) || Date.now() : null);
+
+      const action = decideTwoWaySyncAction({
+        localState,
+        remoteState,
+        remoteUpdatedAtMs: cloudMs,
+        lastAppliedRemoteAtMs: lastAppliedRemoteAtMsRef.current,
+        hasUnpushedLocalEdits,
+      });
+
+      const reviveStreamIfNeeded = () => {
+        if (listenerDeadRef.current || streamPaused) {
+          listenerDeadRef.current = false;
+          setStreamPaused(false);
+          setReconnectToken((prev) => prev + 1);
+        }
+      };
+
+      if (action === "noop") {
+        const syncedMs = cloudMs ?? Date.now();
+        recordCheckpoint(activeSession, {
+          state: localState,
+          cloudUpdatedAtMs: syncedMs,
+          syncedAtMs: Date.now(),
+        });
+        setSyncActivity({
+          kind: "up_to_date",
+          cloudUpdatedAt: new Date(syncedMs),
+        });
+        setStatus("synced");
+        reviveStreamIfNeeded();
+        return "up_to_date";
+      }
+
+      if (action === "pull" && remoteState) {
+        const appliedCloudMs = cloudMs ?? Date.now();
+        const merged = mergeRemoteStatePreservingSelection(
+          localState,
+          remoteState,
+        );
+        lastAppliedRemoteUpdatedAtRef.current = merged.updatedAt;
+        lastPushedUpdatedAtRef.current = merged.updatedAt;
+        needsRetryPushRef.current = false;
+        replaceState(merged);
+        recordCheckpoint(activeSession, {
+          state: merged,
+          cloudUpdatedAtMs: appliedCloudMs,
+          syncedAtMs: Date.now(),
+        });
+        setSyncActivity({
+          kind: "pulled",
+          cloudUpdatedAt: new Date(appliedCloudMs),
+        });
+        setStatus("synced");
+        reviveStreamIfNeeded();
+        return "pulled";
+      }
+
+      const refreshedLocal: AppStateV1 = {
+        ...localState,
+        updatedAt: new Date().toISOString(),
+      };
+      lastPushedUpdatedAtRef.current = refreshedLocal.updatedAt;
+      replaceState(refreshedLocal);
+      const pushOutcome = await pushStateToRoom(activeSession, refreshedLocal, {
+        showSyncingImmediately: true,
+        forceWrite: true,
+      });
+      reviveStreamIfNeeded();
+      return pushOutcome;
+    } catch {
+      const offline = isBrowserOffline();
+      setStatus(offline ? "offline" : "error");
+      return offline ? "offline" : "error";
+    }
+  }, [
+    configured,
+    pushStateToRoom,
+    recordCheckpoint,
+    replaceState,
+    streamPaused,
+  ]);
+
   const disconnect = useCallback(() => {
     if (pendingPushTimerRef.current !== null) {
       window.clearTimeout(pendingPushTimerRef.current);
@@ -831,6 +960,7 @@ export function useLiveSync({
     resolveConflict,
     pullNow,
     pushNow,
+    syncNow,
     disconnect,
   };
 }

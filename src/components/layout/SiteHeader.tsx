@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Clock, ExternalLink, Plus, Smartphone } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { useToast } from "@/components/ui/ToastProvider";
 import { SITE_CONFIG } from "@/config/site";
+import { openPocketPopup } from "@/features/pocket/utils/open-pocket-window";
 import { SyncStatusButton } from "@/features/sync/components/SyncStatusButton";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import type { SyncStatus } from "@/lib/sync/types";
@@ -26,6 +29,16 @@ export function SiteHeader({
   showBackLink = false,
 }: SiteHeaderProps) {
   const dict = getDictionary(locale);
+  const router = useRouter();
+  const { pushToast } = useToast();
+
+  const handleOpenPocketPopup = () => {
+    const opened = openPocketPopup();
+    if (!opened) {
+      pushToast({ variant: "info", title: dict.pocket.popoutBlockedToast });
+      router.push("/pocket");
+    }
+  };
 
   return (
     <header className="nr-card flex flex-col gap-3.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
@@ -58,7 +71,7 @@ export function SiteHeader({
             ← {dict.backToTracker}
           </Link>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {onOpenSync && syncStatus ? (
               <SyncStatusButton
                 status={syncStatus}
@@ -66,6 +79,24 @@ export function SiteHeader({
                 onClick={onOpenSync}
               />
             ) : null}
+            <div className="inline-flex h-8 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated">
+              <Link
+                href="/pocket"
+                className="inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted hover:text-accent"
+              >
+                <Smartphone className="size-3.5" aria-hidden="true" />
+                <span>{dict.pocket.navLabel}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleOpenPocketPopup}
+                aria-label={dict.pocket.popoutLabel}
+                title={dict.pocket.popoutLabel}
+                className="hidden h-full cursor-pointer items-center border-l border-border px-2 text-ink-muted transition-colors hover:bg-surface-muted hover:text-accent sm:inline-flex"
+              >
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </button>
+            </div>
             {onOpenAddAccount ? (
               <button
                 type="button"

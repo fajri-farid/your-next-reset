@@ -4,6 +4,17 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-12
+
+Pantau sisa kuota AI kamu lebih cepat lewat mode **Pocket** (`/pocket`) — tampilan ringkas ramah HP dan jendela mini desktop untuk aksi paling penting dalam satu ketukan.
+
+### Ditambahkan
+
+- **Mode Pocket (`/pocket`) untuk HP & Jendela Mini Desktop**: Klik tombol **Pocket** di header untuk membuka tampilan ringkas tanpa distraksi, atau klik ikon panah di sebelahnya pada desktop untuk membukanya sebagai jendela mini mengambang di samping layar kerjamu.
+- **Kartu Timer Cepat Ramah Jempol**: Setiap akun langsung menampilkan status, hitung mundur besar, bilah progres sesi, jam reset, dan jadwal 7-hari (jika aktif) beserta tombol 1-ketuk (**Mulai Timer**, **Hit Limit**, **Sudah siap**, **Reset timer**, dan **Atur Jam**).
+- **Tombol Segarkan 2-Arah**: Tekan **Segarkan** di bar atas Pocket untuk sekaligus mengambil pembaruan terbaru dari perangkat lain dan mengirim perubahan yang baru kamu buat (tetap berjalan rapi untuk menyegarkan data lokal bila belum terhubung ke ruang sync).
+- **Jaga Layar Tetap Menyala**: Aktifkan ikon cangkir di bar atas Pocket agar layar HP tidak otomatis mati saat dipakai sebagai jam meja pemantau kuota (mengikuti dukungan browser perangkat).
+
 ## [0.3.0] - 2026-12-12
 
 Pantau **Global Reset** dan **Banked / Voucher Reset** agar kamu langsung tahu waktu reset terdekat dan bisa memaksimalkan kuota sebelum hangus.

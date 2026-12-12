@@ -2,6 +2,60 @@ import type { AppStateV1 } from "@/features/accounts/types";
 
 export type RemoteSyncSource = "realtime" | "auto_pull" | "manual_pull";
 
+export type TwoWaySyncAction = "pull" | "push" | "noop";
+
+/**
+ * Decides the direction for a single-tap bidirectional Refresh/Sync action
+ * (both pulling cloud updates and pushing unpushed local edits):
+ * - Missing cloud doc -> `push` local data to initialize the room.
+ * - Equal synced payloads -> `noop` (already in sync).
+ * - Unpushed local edits when cloud has not moved since last sync -> `push`
+ *   (immune to device clock skew).
+ * - Clean local device with no unpushed edits -> `pull` cloud updates.
+ * - True offline divergence (both sides changed) -> newer `updatedAt` wins.
+ */
+export function decideTwoWaySyncAction(params: {
+  localState: AppStateV1;
+  remoteState: AppStateV1 | null;
+  remoteUpdatedAtMs: number | null;
+  lastAppliedRemoteAtMs: number | null;
+  hasUnpushedLocalEdits: boolean;
+}): TwoWaySyncAction {
+  const {
+    localState,
+    remoteState,
+    remoteUpdatedAtMs,
+    lastAppliedRemoteAtMs,
+    hasUnpushedLocalEdits,
+  } = params;
+
+  if (!remoteState) {
+    return "push";
+  }
+
+  if (areSyncedStatesEqual(localState, remoteState)) {
+    return "noop";
+  }
+
+  const cloudChangedSinceLastSync =
+    lastAppliedRemoteAtMs === null ||
+    remoteUpdatedAtMs === null ||
+    remoteUpdatedAtMs > lastAppliedRemoteAtMs;
+
+  if (hasUnpushedLocalEdits && !cloudChangedSinceLastSync) {
+    return "push";
+  }
+
+  if (!hasUnpushedLocalEdits) {
+    return "pull";
+  }
+
+  const localUpdatedMs = Date.parse(localState.updatedAt) || 0;
+  const remoteUpdatedMs =
+    Date.parse(remoteState.updatedAt) || remoteUpdatedAtMs || 0;
+  return localUpdatedMs > remoteUpdatedMs ? "push" : "pull";
+}
+
 export interface RemoteSyncDecision {
   apply: boolean;
   reason:

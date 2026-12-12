@@ -286,6 +286,14 @@ export function useNextResetState() {
     setState(incoming);
   }, []);
 
+  const reloadFromStorage = useCallback(() => {
+    const adapter = adapterRef.current;
+    if (!adapter) return;
+    const loaded = adapter.load();
+    stateRef.current = loaded.state;
+    setState(loaded.state);
+  }, []);
+
   const dismissCorruptionBanner = useCallback(() => {
     setRecoveredFromCorruption(false);
   }, []);
@@ -296,6 +304,7 @@ export function useNextResetState() {
     recoveredFromCorruption,
     dismissCorruptionBanner,
     replaceState,
+    reloadFromStorage,
     addAccount,
     quickAddPreset,
     updateAccount,

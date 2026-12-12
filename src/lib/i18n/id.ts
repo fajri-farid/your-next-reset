@@ -327,4 +327,33 @@ export const id: DeepStringRecord<I18nDictionary> = {
     subtitle: "Pembaruan untuk setiap rilis publik.",
     latestBadge: "Terbaru",
   },
+  pocket: {
+    navLabel: "Pocket",
+    popoutLabel: "Buka Pocket di jendela mini",
+    badge: "Pocket",
+    fullView: "Tampilan penuh",
+    refresh: "Segarkan",
+    refreshing: "Sinkron",
+    refreshAriaLabel: "Segarkan dan sinkronkan data",
+    refreshPulledToast: "Sinkron · data terbaru diambil",
+    refreshPushedToast: "Sinkron · perubahan terkirim",
+    refreshUpToDateToast: "Data sudah terbaru",
+    refreshLocalToast: "Data diperbarui",
+    refreshOfflineToast: "Offline · perubahan tetap tersimpan di perangkat ini",
+    refreshFailedToast: "Gagal menyegarkan data. Coba lagi.",
+    keepAwake: "Jaga layar tetap menyala",
+    keepAwakeOnToast: "Layar dijaga tetap menyala",
+    keepAwakeOffToast: "Mode layar tetap menyala dimatikan",
+    keepAwakeUnsupportedToast:
+      "Fitur jaga layar tetap menyala tidak didukung di browser ini.",
+    keepAwakeFailedToast:
+      "Gagal mengaktifkan mode layar tetap menyala. Coba lagi.",
+    popoutBlockedToast:
+      "Jendela popup diblokir. Membuka Pocket di tab ini.",
+    summaryReadySuffix: "siap",
+    summaryActiveSuffix: "aktif",
+    summaryLimitSuffix: "limit",
+    progressAriaSuffix: "progres sesi",
+    footerNote: "Mode cepat",
+  },
 };

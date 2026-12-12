@@ -6,6 +6,7 @@ import {
   areSyncedStatesEqual,
   computeSyncedPayloadFingerprint,
   decideRemoteSnapshotApplication,
+  decideTwoWaySyncAction,
   mergeRemoteStatePreservingSelection,
 } from "@/lib/sync/reconcile";
 import { formatSyncTimestamp } from "@/lib/time/format";
@@ -178,5 +179,79 @@ describe("sync reconciliation", () => {
     expect(formatSyncTimestamp(sameDay, now, "en")).toBe("14:05");
     expect(formatSyncTimestamp(prevDay, now, "en")).toMatch(/22:15/);
     expect(formatSyncTimestamp(prevDay, now, "en")).not.toBe("22:15");
+  });
+
+  it("decides two-way sync action accurately across empty cloud, equal states, local edits, and remote updates", () => {
+    const baseAcc = makeAccount("acc-1", "Claude Pro", null);
+    const localEditedAcc = makeAccount(
+      "acc-1",
+      "Claude Pro",
+      "2026-12-10T15:00:00.000Z",
+    );
+    const remoteEditedAcc = makeAccount(
+      "acc-1",
+      "Claude Pro",
+      "2026-12-10T16:00:00.000Z",
+    );
+
+    const local = makeState([localEditedAcc], "2026-12-10T10:05:00.000Z");
+    const remoteSame = makeState([localEditedAcc], "2026-12-10T10:00:00.000Z");
+    const remoteDifferent = makeState([remoteEditedAcc], "2026-12-10T10:10:00.000Z");
+    const remoteOld = makeState([baseAcc], "2026-12-10T10:00:00.000Z");
+
+    // 1. Missing cloud doc -> push local state to initialize room.
+    expect(
+      decideTwoWaySyncAction({
+        localState: local,
+        remoteState: null,
+        remoteUpdatedAtMs: null,
+        lastAppliedRemoteAtMs: null,
+        hasUnpushedLocalEdits: false,
+      }),
+    ).toBe("push");
+
+    // 2. Identical synced payloads -> noop.
+    expect(
+      decideTwoWaySyncAction({
+        localState: local,
+        remoteState: remoteSame,
+        remoteUpdatedAtMs: Date.parse("2026-12-10T10:00:00.000Z"),
+        lastAppliedRemoteAtMs: Date.parse("2026-12-10T10:00:00.000Z"),
+        hasUnpushedLocalEdits: false,
+      }),
+    ).toBe("noop");
+
+    // 3. Clean local device with newer cloud changes -> pull even if local clock is ahead.
+    expect(
+      decideTwoWaySyncAction({
+        localState: makeState([baseAcc], "2026-12-10T10:25:00.000Z"),
+        remoteState: remoteDifferent,
+        remoteUpdatedAtMs: Date.parse("2026-12-10T10:10:00.000Z"),
+        lastAppliedRemoteAtMs: Date.parse("2026-12-10T09:50:00.000Z"),
+        hasUnpushedLocalEdits: false,
+      }),
+    ).toBe("pull");
+
+    // 4. Unpushed local edit when cloud hasn't moved -> push even if local clock lags.
+    expect(
+      decideTwoWaySyncAction({
+        localState: makeState([localEditedAcc], "2026-12-10T09:55:00.000Z"),
+        remoteState: remoteOld,
+        remoteUpdatedAtMs: Date.parse("2026-12-10T10:00:00.000Z"),
+        lastAppliedRemoteAtMs: Date.parse("2026-12-10T10:00:00.000Z"),
+        hasUnpushedLocalEdits: true,
+      }),
+    ).toBe("push");
+
+    // 5. True offline divergence (both changed) -> newer timestamp wins.
+    expect(
+      decideTwoWaySyncAction({
+        localState: makeState([localEditedAcc], "2026-12-10T10:05:00.000Z"),
+        remoteState: remoteDifferent,
+        remoteUpdatedAtMs: Date.parse("2026-12-10T10:10:00.000Z"),
+        lastAppliedRemoteAtMs: Date.parse("2026-12-10T09:50:00.000Z"),
+        hasUnpushedLocalEdits: true,
+      }),
+    ).toBe("pull");
   });
 });

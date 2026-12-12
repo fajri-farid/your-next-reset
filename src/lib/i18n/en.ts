@@ -321,6 +321,35 @@ export const en = {
     subtitle: "Updates for every public release.",
     latestBadge: "Latest",
   },
+  pocket: {
+    navLabel: "Pocket",
+    popoutLabel: "Open Pocket in mini window",
+    badge: "Pocket",
+    fullView: "Full view",
+    refresh: "Refresh",
+    refreshing: "Syncing",
+    refreshAriaLabel: "Refresh and sync data",
+    refreshPulledToast: "Synced · got latest data",
+    refreshPushedToast: "Synced · changes sent",
+    refreshUpToDateToast: "Already up to date",
+    refreshLocalToast: "Data refreshed",
+    refreshOfflineToast: "Offline · changes stay saved on this device",
+    refreshFailedToast: "Could not refresh right now. Try again.",
+    keepAwake: "Keep screen awake",
+    keepAwakeOnToast: "Screen will stay awake",
+    keepAwakeOffToast: "Screen wake lock turned off",
+    keepAwakeUnsupportedToast:
+      "Keep screen awake is not supported in this browser.",
+    keepAwakeFailedToast:
+      "Could not keep the screen awake right now. Try again.",
+    popoutBlockedToast:
+      "Popup was blocked. Opening Pocket in this tab instead.",
+    summaryReadySuffix: "ready",
+    summaryActiveSuffix: "active",
+    summaryLimitSuffix: "limit",
+    progressAriaSuffix: "session progress",
+    footerNote: "Quick mode",
+  },
 } as const;
 
 export type I18nDictionary = typeof en;

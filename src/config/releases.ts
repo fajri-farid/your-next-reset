@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.3.0";
+export const CURRENT_VERSION = "0.4.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,34 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.3.0",
+    version: "0.4.0",
     date: "2026-12-12",
     isLatest: true,
+    en: {
+      summary:
+        "Check and update your AI quota timers faster with Pocket mode (/pocket) — a clean, thumb-friendly view for phones and floating desktop mini-windows.",
+      added: [
+        "Click Pocket in the header to open a distraction-free quick view on your phone, or click the pop-out icon next to it on desktop to launch a floating mini-window beside your workspace.",
+        "Every Pocket card puts your live status, big countdown, session progress bar, exact reset clock, and 7-day reset (when active) front and center with 1-tap Start Timer, Hit Limit, Ready again, Reset timer, and Set Time actions.",
+        "Tap Refresh in the Pocket top bar to both pull the latest updates from your other devices and send your recent changes in one step (or refresh local data when using a single device).",
+        "Toggle Keep screen awake (coffee icon) in the Pocket top bar so your phone stays lit as a live quota desk clock (where supported by your browser).",
+      ],
+    },
+    id: {
+      summary:
+        "Pantau dan perbarui timer kuota AI lebih cepat lewat mode Pocket (/pocket) — tampilan ringkas ramah HP dan jendela mini desktop untuk aksi paling penting.",
+      added: [
+        "Klik Pocket di header untuk membuka tampilan cepat bebas distraksi di HP, atau klik ikon jendela mini di sebelahnya pada desktop untuk membukanya sebagai jendela mengambang di samping layar kerjamu.",
+        "Setiap kartu Pocket menampilkan status, hitung mundur besar, bilah progres sesi, jam reset, dan reset 7-hari (jika aktif) lengkap dengan aksi 1-ketuk Mulai Timer, Hit Limit, Sudah siap, Reset timer, dan Atur Jam.",
+        "Tekan Segarkan di bar atas Pocket untuk sekaligus mengambil pembaruan terbaru dari perangkat lain dan mengirim perubahan yang baru kamu buat (atau menyegarkan data lokal saat dipakai di satu perangkat).",
+        "Aktifkan Jaga layar tetap menyala (ikon cangkir) di bar atas Pocket agar layar HP tidak otomatis mati saat dipakai sebagai jam meja pemantau kuota (sesuai dukungan browser perangkat).",
+      ],
+    },
+  },
+  {
+    version: "0.3.0",
+    date: "2026-12-12",
+    isLatest: false,
     en: {
       summary:
         "Track Global Resets and Banked / Voucher resets so you always see the nearest reset time and never leave quota unused.",

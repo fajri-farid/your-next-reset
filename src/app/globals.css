@@ -186,6 +186,10 @@
   }
 }
 
+html:has([data-pocket-header]) {
+  scroll-padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
+}
+
 .nr-card {
   background-color: var(--nr-surface);
   border: 1px solid var(--nr-border);
@@ -195,6 +199,44 @@
 
 .nr-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Native <progress> bar for Pocket live window elapsed telemetry */
+progress.nr-pocket-progress {
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  block-size: 0.3125rem;
+  border: 0 solid;
+  border-radius: 1e5px;
+  overflow: clip;
+  background: var(--pocket-progress-track, var(--nr-border));
+}
+
+progress.nr-pocket-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.nr-pocket-progress::-webkit-progress-value {
+  background: var(--pocket-progress-fill, var(--nr-accent));
+  border-radius: 1e5px;
+  transition: inline-size 300ms ease-out;
+}
+
+progress.nr-pocket-progress::-moz-progress-bar {
+  background: var(--pocket-progress-fill, var(--nr-accent));
+  border-radius: 1e5px;
+  transition: inline-size 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.nr-pocket-progress::-webkit-progress-value {
+    transition: none;
+  }
+
+  progress.nr-pocket-progress::-moz-progress-bar {
+    transition: none;
+  }
 }
 
 /* Native <dialog> modal with top-layer transitions and scroll containment */
