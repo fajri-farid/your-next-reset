@@ -5,6 +5,7 @@ import {
   Bell,
   BellRing,
   CalendarClock,
+  Globe,
   LayoutGrid,
   List,
 } from "lucide-react";
@@ -19,7 +20,9 @@ interface AccountsToolbarProps {
   locale: Locale;
   providerFilter: ProviderId | "all";
   viewMode: AccountsViewMode;
+  upcomingGlobalCount: number;
   notificationsEnabled: boolean;
+  onOpenGlobalResets: () => void;
   onToggleNotifications: () => void;
   onChangeProviderFilter: (filter: ProviderId | "all") => void;
   onChangeViewMode: (mode: AccountsViewMode) => void;
@@ -38,7 +41,9 @@ export function AccountsToolbar({
   locale,
   providerFilter,
   viewMode,
+  upcomingGlobalCount,
   notificationsEnabled,
+  onOpenGlobalResets,
   onToggleNotifications,
   onChangeProviderFilter,
   onChangeViewMode,
@@ -47,6 +52,7 @@ export function AccountsToolbar({
   const dict = getDictionary(locale);
   const tAcc = dict.accountsSection;
   const tRem = dict.reminders;
+  const tSpec = dict.specialResets;
   const showScaleControls = accounts.length >= 3;
 
   const providerCounts = PROVIDER_ORDER.map((provider) => ({
@@ -75,7 +81,7 @@ export function AccountsToolbar({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {showScaleControls ? (
             <div
               role="group"
@@ -112,6 +118,24 @@ export function AccountsToolbar({
               </button>
             </div>
           ) : null}
+
+          <button
+            type="button"
+            onClick={onOpenGlobalResets}
+            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+              upcomingGlobalCount > 0
+                ? "border-accent/55 bg-accent/12 text-accent hover:bg-accent/18"
+                : "border-border bg-surface-elevated text-ink-muted hover:border-accent/60 hover:text-ink"
+            }`}
+          >
+            <Globe className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{tSpec.globalButton}</span>
+            {upcomingGlobalCount > 0 ? (
+              <span className="nr-tabular inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] leading-none font-bold text-accent-ink">
+                {upcomingGlobalCount}
+              </span>
+            ) : null}
+          </button>
 
           <button
             type="button"

@@ -3,8 +3,18 @@
 import { ArrowDown, CalendarClock } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PROVIDER_PRESETS } from "@/features/accounts/presets";
-import type { AccountConfig } from "@/features/accounts/types";
+import type {
+  AccountConfig,
+  GlobalResetEvent,
+} from "@/features/accounts/types";
 import { AccountCardActions } from "@/features/tracker/components/AccountCardActions";
+import { AccountSpecialResetPills } from "@/features/tracker/components/AccountSpecialResetPills";
+import {
+  getActiveAccountBonusResets,
+  getApplicableGlobalResets,
+  resolveEffectiveWindowReset,
+  type EffectiveResetSource,
+} from "@/features/tracker/engine/effective-reset";
 import {
   deriveShortWindowStatus,
   deriveWeeklyWindowStatus,
@@ -19,6 +29,7 @@ import {
 
 interface AccountCardProps {
   account: AccountConfig;
+  globalResets: readonly GlobalResetEvent[] | undefined;
   now: Date;
   locale: Locale;
   isSelected: boolean;
@@ -29,6 +40,8 @@ interface AccountCardProps {
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  onManageBonusResets: () => void;
+  onManageGlobalResets: () => void;
   onDownloadedIcs: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -40,6 +53,7 @@ interface AccountCardProps {
  */
 export function AccountCard({
   account,
+  globalResets,
   now,
   locale,
   isSelected,
@@ -50,12 +64,15 @@ export function AccountCard({
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  onManageBonusResets,
+  onManageGlobalResets,
   onDownloadedIcs,
   onEdit,
   onDelete,
 }: AccountCardProps) {
   const dict = getDictionary(locale);
   const tAcc = dict.accountsSection;
+  const tSpec = dict.specialResets;
 
   const shortDerived = deriveShortWindowStatus(
     account.state.short,
@@ -67,6 +84,30 @@ export function AccountCard({
     account.weeklyRule,
     now,
   );
+
+  const effectiveShort = resolveEffectiveWindowReset({
+    window: "short",
+    normalResetsAt: shortDerived.resetsAt,
+    account,
+    globalResets,
+    now,
+  });
+  const effectiveWeekly = resolveEffectiveWindowReset({
+    window: "weekly",
+    normalResetsAt: weeklyDerived.resetsAt,
+    account,
+    globalResets,
+    now,
+  });
+  const activeBonuses = getActiveAccountBonusResets(account, now);
+  const applicableGlobals = getApplicableGlobalResets(account, globalResets, now);
+
+  const getSourceLabel = (source: EffectiveResetSource) => {
+    if (source === "global") return tSpec.sourceGlobal;
+    if (source === "banked") return tSpec.sourceBanked;
+    if (source === "voucher") return tSpec.sourceVoucher;
+    return "";
+  };
 
   const isReady = shortDerived.status === "READY";
   const isLimit = shortDerived.status === "HIT_LIMIT";
@@ -113,33 +154,79 @@ export function AccountCard({
       </div>
 
       <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
-        <div className="nr-tabular font-mono text-3xl font-bold tracking-tight text-ink">
-          {isReady ? "READY" : formatCountdown(shortDerived.remainingMs)}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="nr-tabular font-mono text-3xl font-bold tracking-tight text-ink">
+            {isReady
+              ? "READY"
+              : formatCountdown(
+                  effectiveShort.isEarlierThanNormal
+                    ? effectiveShort.remainingMs
+                    : shortDerived.remainingMs,
+                )}
+          </div>
+          {!isReady && effectiveShort.isEarlierThanNormal ? (
+            <span className="inline-flex h-6 items-center rounded-full border border-accent/45 bg-accent/12 px-2.5 font-mono text-[11px] font-semibold whitespace-nowrap text-accent">
+              {getSourceLabel(effectiveShort.source)}
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 text-xs text-ink-muted">
           {isReady
             ? tAcc.waitingFirstMessage
-            : `${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${
-                shortDerived.resetsAt
-                  ? formatClockHHMM(shortDerived.resetsAt)
-                  : "—"
-              }`}
+            : effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt
+              ? `${getSourceLabel(effectiveShort.source)}${
+                  effectiveShort.isExpiryDeadline ? ` ${tSpec.expiresPrefix.toLowerCase()}` : ""
+                } · ${formatClockHHMM(effectiveShort.resetsAt)} (${tSpec.normalPrefix} ${
+                  shortDerived.resetsAt
+                    ? formatClockHHMM(shortDerived.resetsAt)
+                    : "—"
+                })`
+              : `${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${
+                  shortDerived.resetsAt
+                    ? formatClockHHMM(shortDerived.resetsAt)
+                    : "—"
+                }`}
         </p>
       </div>
 
+      <AccountSpecialResetPills
+        activeBonuses={activeBonuses}
+        applicableGlobals={applicableGlobals}
+        now={now}
+        locale={locale}
+        onManageBonusResets={onManageBonusResets}
+        onManageGlobalResets={onManageGlobalResets}
+      />
+
       {weeklyDerived.enabled ? (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-            <span>{tAcc.weeklyHorizon}</span>
-            <span className="nr-tabular font-mono">
-              {weeklyDerived.status === "READY" || !weeklyDerived.resetsAt
-                ? tAcc.weeklyReady
-                : `${formatWeekdayClock(weeklyDerived.resetsAt, locale)} · ${formatDurationShort(
-                    Math.ceil(weeklyDerived.remainingMs / 60000),
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span>{tAcc.weeklyHorizon}</span>
+              {effectiveWeekly.source !== "normal" && effectiveWeekly.resetsAt ? (
+                <span className="inline-flex h-5 items-center rounded-full border border-accent/40 bg-accent/10 px-2 font-mono text-[10px] font-semibold whitespace-nowrap text-accent">
+                  {getSourceLabel(effectiveWeekly.source)}
+                </span>
+              ) : null}
+            </span>
+            <span className="nr-tabular font-mono whitespace-nowrap">
+              {effectiveWeekly.resetsAt
+                ? `${formatWeekdayClock(effectiveWeekly.resetsAt, locale)} · ${formatDurationShort(
+                    Math.ceil(effectiveWeekly.remainingMs / 60000),
                     locale,
-                  )}`}
+                  )}`
+                : tAcc.weeklyReady}
             </span>
           </div>
+          {effectiveWeekly.isEarlierThanNormal && effectiveWeekly.normalResetsAt ? (
+            <p className="text-[11px] text-accent">
+              {effectiveWeekly.isExpiryDeadline
+                ? tSpec.expiresBeforeNormal
+                : tSpec.earlierThanNormal}{" "}
+              ({tSpec.normalPrefix}:{" "}
+              {formatWeekdayClock(effectiveWeekly.normalResetsAt, locale)})
+            </p>
+          ) : null}
           <div
             className="h-1.5 overflow-hidden rounded-full bg-surface-muted"
             aria-hidden="true"
@@ -158,13 +245,19 @@ export function AccountCard({
         hasLauncherUrl={Boolean(account.launcherUrl)}
         isReady={isReady}
         isLimit={isLimit}
-        resetsAt={shortDerived.resetsAt}
+        resetsAt={
+          effectiveShort.isEarlierThanNormal
+            ? effectiveShort.resetsAt
+            : shortDerived.resetsAt
+        }
         locale={locale}
         dict={tAcc}
         onOpenAndStart={onOpenAndStart}
         onHitLimit={onHitLimit}
         onMarkFresh={onMarkFresh}
         onSetTime={onSetTime}
+        hasActiveBonusResets={activeBonuses.length > 0}
+        onManageBonusResets={onManageBonusResets}
         onDownloadedIcs={onDownloadedIcs}
         onEdit={onEdit}
         onDelete={onDelete}

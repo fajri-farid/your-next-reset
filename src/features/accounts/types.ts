@@ -13,6 +13,53 @@ export type DerivedWindowStatus =
   | "RESET_SOON"
   | "HIT_LIMIT";
 
+/** Quota windows covered by a global, banked, or voucher reset event. */
+export type ResetImpactScope = "short" | "weekly" | "both";
+
+/** Target scope of a global reset event: all accounts or a single provider. */
+export type GlobalResetTarget = "all" | ProviderId;
+
+/**
+ * Provider-wide or workspace-wide scheduled reset event (e.g. a 7d+5h global reset).
+ * Functions as a non-destructive timing indicator so users can spot the nearest reset.
+ */
+export interface GlobalResetEvent {
+  id: string;
+  target: GlobalResetTarget;
+  scope: ResetImpactScope;
+  /** ISO-8601 timestamp when the global reset occurs. */
+  resetsAt: string;
+  /** Optional short label (e.g. "Weekend global reset"). */
+  label: string | null;
+  createdAt: string;
+}
+
+/** Distinguishes banked refresh reserves from one-time voucher resets. */
+export type BonusResetKind = "banked" | "voucher";
+
+/**
+ * - `scheduled`: occurs at a known timestamp and enters nearest-reset comparison.
+ * - `on-demand`: usable manually at any time, with an optional expiration timestamp.
+ */
+export type BonusResetMode = "scheduled" | "on-demand";
+
+/** Per-account banked reset or voucher reset indicator. */
+export interface AccountBonusReset {
+  id: string;
+  kind: BonusResetKind;
+  mode: BonusResetMode;
+  scope: ResetImpactScope;
+  /** ISO-8601 timestamp when a scheduled reset occurs (`null` for `on-demand`). */
+  scheduledAt: string | null;
+  /** Optional ISO-8601 expiration deadline for an `on-demand` entry. */
+  expiresAt: string | null;
+  /** Optional short label (e.g. "7d+5h voucher"). */
+  label: string | null;
+  /** ISO-8601 timestamp when the user marked this entry as used (`null` while active). */
+  usedAt: string | null;
+  createdAt: string;
+}
+
 export interface ShortWindowRule {
   /** Duration in minutes (e.g., 300 for 5h, 180 for 3h). Valid range: 30..1440 */
   durationMinutes: number;
@@ -65,6 +112,8 @@ export interface AccountConfig {
   workMode?: AccountWorkMode;
   /** Optional user-defined pool label for grouping 3+ accounts (`null` = default pool). */
   poolName?: string | null;
+  /** Optional per-account banked or voucher reset indicators. */
+  bonusResets?: AccountBonusReset[];
   createdAt: string;
 }
 
@@ -81,6 +130,8 @@ export interface AppStateV1 {
   accounts: AccountConfig[];
   selectedAccountId: string | null;
   preferences: UserPreferences;
+  /** Optional provider-wide or workspace-wide scheduled global reset events. */
+  globalResets?: GlobalResetEvent[];
   updatedAt: string;
 }
 

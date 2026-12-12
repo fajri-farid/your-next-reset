@@ -1,23 +1,36 @@
 "use client";
 
-import { ArrowUp, CalendarClock, History } from "lucide-react";
+import {
+  ArrowUp,
+  CalendarClock,
+  Globe,
+  History,
+  Layers,
+  Ticket,
+} from "lucide-react";
 import type {
   AccountConfig,
+  GlobalResetEvent,
+  ResetImpactScope,
   UserPreferences,
 } from "@/features/accounts/types";
 import { BedtimeControl } from "@/features/tracker/components/BedtimeControl";
 import { projectDayResetChain } from "@/features/tracker/engine/day-projection";
+import { getTodaySpecialResetMarkers } from "@/features/tracker/engine/effective-reset";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { formatClockHHMM, formatDurationShort } from "@/lib/time/format";
 
 interface DayResetChainProps {
   account: AccountConfig;
   accounts: AccountConfig[];
+  globalResets: readonly GlobalResetEvent[] | undefined;
   preferences: UserPreferences;
   now: Date;
   locale: Locale;
   onSelectAccount: (accountId: string) => void;
   onChangeSleepTime: (sleepTime: string) => void;
+  onManageGlobalResets?: () => void;
+  onManageBonusResets?: () => void;
   onJumpToAccounts?: () => void;
 }
 
@@ -36,21 +49,32 @@ const SLOT_CARD_STYLES = {
 export function DayResetChain({
   account,
   accounts,
+  globalResets,
   preferences,
   now,
   locale,
   onSelectAccount,
   onChangeSleepTime,
+  onManageGlobalResets,
+  onManageBonusResets,
   onJumpToAccounts,
 }: DayResetChainProps) {
   const dict = getDictionary(locale);
   const tChain = dict.dayChain;
+  const tSpec = dict.specialResets;
 
   const projection = projectDayResetChain(
     account,
     { ...preferences, sessionBufferMinutes: 0 },
     now,
   );
+  const todayMarkers = getTodaySpecialResetMarkers(account, globalResets, now);
+  const formatScopeTag = (scope: ResetImpactScope) =>
+    scope === "both"
+      ? tSpec.scopeBoth
+      : scope === "short"
+        ? tSpec.scopeShort
+        : tSpec.scopeWeekly;
 
   const nextSlot =
     projection.slots.find(
@@ -180,6 +204,109 @@ export function DayResetChain({
             </span>
           ) : null}
         </div>
+
+        {todayMarkers.length > 0 ? (() => {
+          const globalMarkers = todayMarkers.filter((m) => m.source === "global");
+          const bonusMarkers = todayMarkers.filter((m) => m.source !== "global");
+          const primaryGlobal =
+            globalMarkers.find((m) => !m.isPast) ?? globalMarkers[0] ?? null;
+          const extraGlobalCount = Math.max(0, globalMarkers.length - 1);
+          const primaryBonus =
+            bonusMarkers.find((m) => !m.isPast) ?? bonusMarkers[0] ?? null;
+          const extraBonusCount = Math.max(0, bonusMarkers.length - 1);
+          const PrimaryBonusIcon =
+            primaryBonus?.source === "banked" ? Layers : Ticket;
+
+          return (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/8 px-3 py-2 text-xs">
+              <span className="font-mono text-[11px] font-semibold tracking-wider text-accent uppercase">
+                {tSpec.todayMarkersTitle}:
+              </span>
+
+              {primaryGlobal ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onManageGlobalResets}
+                    className={`inline-flex h-6 max-w-full cursor-pointer items-center gap-1 rounded-full border px-2.5 font-mono text-[11px] font-semibold whitespace-nowrap transition-colors hover:border-accent ${
+                      primaryGlobal.isPast
+                        ? "border-border bg-surface-muted text-ink-muted line-through opacity-70"
+                        : "border-accent/40 bg-surface-elevated text-ink"
+                    }`}
+                  >
+                    <Globe
+                      className="size-3 shrink-0 text-accent"
+                      aria-hidden="true"
+                    />
+                    <span className="nr-tabular shrink-0">
+                      {formatClockHHMM(primaryGlobal.at)}
+                    </span>
+                    <span className="shrink-0">· {tSpec.sourceGlobal}</span>
+                    <span className="shrink-0 text-ink-muted">
+                      ({formatScopeTag(primaryGlobal.scope)})
+                    </span>
+                  </button>
+                  {extraGlobalCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={onManageGlobalResets}
+                      aria-label={`${tSpec.globalModalTitle} (+${extraGlobalCount})`}
+                      className="nr-tabular inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-accent/35 bg-surface-elevated px-2 font-mono text-[11px] font-semibold whitespace-nowrap text-accent transition-colors hover:bg-accent/12"
+                    >
+                      <Globe className="size-3 shrink-0" aria-hidden="true" />
+                      <span>+{extraGlobalCount}</span>
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+
+              {primaryBonus ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onManageBonusResets}
+                    className={`inline-flex h-6 max-w-full cursor-pointer items-center gap-1 rounded-full border px-2.5 font-mono text-[11px] font-semibold whitespace-nowrap transition-colors hover:border-accent ${
+                      primaryBonus.isPast
+                        ? "border-border bg-surface-muted text-ink-muted line-through opacity-70"
+                        : "border-status-soon/45 bg-surface-elevated text-ink"
+                    }`}
+                  >
+                    <PrimaryBonusIcon
+                      className="size-3 shrink-0 text-status-soon"
+                      aria-hidden="true"
+                    />
+                    <span className="nr-tabular shrink-0">
+                      {formatClockHHMM(primaryBonus.at)}
+                    </span>
+                    <span className="shrink-0">
+                      ·{" "}
+                      {primaryBonus.source === "banked"
+                        ? tSpec.sourceBanked
+                        : tSpec.sourceVoucher}
+                    </span>
+                    <span className="shrink-0 text-ink-muted">
+                      ({formatScopeTag(primaryBonus.scope)})
+                    </span>
+                  </button>
+                  {extraBonusCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={onManageBonusResets}
+                      aria-label={`${tSpec.bonusModalTitle} (+${extraBonusCount})`}
+                      className="nr-tabular inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-status-soon/40 bg-surface-elevated px-2 font-mono text-[11px] font-semibold whitespace-nowrap text-ink transition-colors hover:border-accent/55"
+                    >
+                      <PrimaryBonusIcon
+                        className="size-3 shrink-0 text-status-soon"
+                        aria-hidden="true"
+                      />
+                      <span>+{extraBonusCount}</span>
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          );
+        })() : null}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {projection.slots.map((slot) => (

@@ -7,6 +7,7 @@ import {
   Pencil,
   Play,
   RefreshCw,
+  Ticket,
   Trash2,
 } from "lucide-react";
 import { ReminderMenuButton } from "@/features/tracker/components/ReminderMenuButton";
@@ -25,6 +26,8 @@ interface AccountCardActionsProps {
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  hasActiveBonusResets?: boolean;
+  onManageBonusResets: () => void;
   onDownloadedIcs: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -47,11 +50,15 @@ export function AccountCardActions({
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  hasActiveBonusResets = false,
+  onManageBonusResets,
   onDownloadedIcs,
   onEdit,
   onDelete,
 }: AccountCardActionsProps) {
-  const reminderDict = getDictionary(locale).reminders;
+  const fullDict = getDictionary(locale);
+  const reminderDict = fullDict.reminders;
+  const specialDict = fullDict.specialResets;
 
   return (
     <div
@@ -129,6 +136,18 @@ export function AccountCardActions({
             onDownloadedIcs={onDownloadedIcs}
           />
         ) : null}
+
+        <button
+          type="button"
+          onClick={onManageBonusResets}
+          aria-label={`${specialDict.bonusButton} ${accountLabel}`}
+          title={specialDict.bonusButton}
+          className={`min-h-7 min-w-7 cursor-pointer rounded-lg p-1.5 transition-colors hover:bg-surface-muted hover:text-accent ${
+            hasActiveBonusResets ? "text-accent" : "text-ink-muted"
+          }`}
+        >
+          <Ticket className="size-3.5" aria-hidden="true" />
+        </button>
 
         <button
           type="button"

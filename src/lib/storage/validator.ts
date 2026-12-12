@@ -3,15 +3,27 @@ import {
   PROVIDER_PRESETS,
 } from "@/features/accounts/presets";
 import type {
+  AccountBonusReset,
   AccountConfig,
   AccountWorkMode,
   AppStateV1,
+  BonusResetKind,
+  BonusResetMode,
   CompletedSlot,
+  GlobalResetEvent,
+  GlobalResetTarget,
   ProviderId,
+  ResetImpactScope,
   RoundingMode,
   UserPreferences,
   WindowTriggerMode,
 } from "@/features/accounts/types";
+import {
+  MAX_ACCOUNT_BONUS_RESETS,
+  MAX_GLOBAL_RESETS,
+  pruneExpiredBonusResets,
+  pruneExpiredGlobalResets,
+} from "@/features/tracker/engine/effective-reset";
 import {
   clampShortDurationMinutes,
   clampWeeklyDurationDays,
@@ -29,12 +41,124 @@ const VALID_WORK_MODES = new Set<AccountWorkMode>([
   "backup",
 ]);
 const VALID_BUFFERS = new Set<0 | 15 | 30>([0, 15, 30]);
+const VALID_IMPACT_SCOPES = new Set<ResetImpactScope>([
+  "short",
+  "weekly",
+  "both",
+]);
+const VALID_GLOBAL_TARGETS = new Set<GlobalResetTarget>([
+  "all",
+  "claude",
+  "chatgpt",
+  "antigravity",
+]);
+const VALID_BONUS_KINDS = new Set<BonusResetKind>(["banked", "voucher"]);
+const VALID_BONUS_MODES = new Set<BonusResetMode>(["scheduled", "on-demand"]);
+
+/** Strips control characters and caps length for user-authored short labels. */
+function sanitizeShortLabel(raw: unknown, maxLen: number): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, maxLen);
+  return cleaned.length > 0 ? cleaned : null;
+}
 
 /** Sanitizes an optional pool label by stripping control characters and enforcing max length. */
 function sanitizePoolName(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
-  return cleaned.length > 0 ? cleaned : null;
+  return sanitizeShortLabel(raw, 24);
+}
+
+function sanitizeBonusResets(
+  raw: unknown,
+  fallbackNow: Date,
+): AccountBonusReset[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const valid: AccountBonusReset[] = [];
+  for (const item of raw.slice(0, 12)) {
+    if (!isRecord(item)) continue;
+    if (typeof item.id !== "string" || !item.id.trim()) continue;
+    const id = item.id.trim().slice(0, 64);
+    if (seen.has(id)) continue;
+    const kind =
+      typeof item.kind === "string" &&
+      VALID_BONUS_KINDS.has(item.kind as BonusResetKind)
+        ? (item.kind as BonusResetKind)
+        : "voucher";
+    const mode =
+      typeof item.mode === "string" &&
+      VALID_BONUS_MODES.has(item.mode as BonusResetMode)
+        ? (item.mode as BonusResetMode)
+        : "scheduled";
+    const scope =
+      typeof item.scope === "string" &&
+      VALID_IMPACT_SCOPES.has(item.scope as ResetImpactScope)
+        ? (item.scope as ResetImpactScope)
+        : "both";
+    const scheduledAt = sanitizeIso(item.scheduledAt);
+    const expiresAt = sanitizeIso(item.expiresAt);
+    if (mode === "scheduled" && !scheduledAt) continue;
+
+    seen.add(id);
+    valid.push({
+      id,
+      kind,
+      mode,
+      scope,
+      scheduledAt: mode === "scheduled" ? scheduledAt : null,
+      expiresAt: mode === "on-demand" ? expiresAt : null,
+      label: sanitizeShortLabel(item.label, 40),
+      usedAt: sanitizeIso(item.usedAt),
+      createdAt: sanitizeIso(item.createdAt) ?? fallbackNow.toISOString(),
+    });
+  }
+  return pruneExpiredBonusResets(valid, fallbackNow).slice(
+    0,
+    MAX_ACCOUNT_BONUS_RESETS,
+  );
+}
+
+function sanitizeGlobalResets(
+  raw: unknown,
+  fallbackNow: Date,
+): GlobalResetEvent[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const valid: GlobalResetEvent[] = [];
+  for (const item of raw.slice(0, 20)) {
+    if (!isRecord(item)) continue;
+    if (typeof item.id !== "string" || !item.id.trim()) continue;
+    const id = item.id.trim().slice(0, 64);
+    if (seen.has(id)) continue;
+    const target =
+      typeof item.target === "string" &&
+      VALID_GLOBAL_TARGETS.has(item.target as GlobalResetTarget)
+        ? (item.target as GlobalResetTarget)
+        : null;
+    const resetsAt = sanitizeIso(item.resetsAt);
+    if (!target || !resetsAt) continue;
+    const scope =
+      typeof item.scope === "string" &&
+      VALID_IMPACT_SCOPES.has(item.scope as ResetImpactScope)
+        ? (item.scope as ResetImpactScope)
+        : "both";
+
+    seen.add(id);
+    valid.push({
+      id,
+      target,
+      scope,
+      resetsAt,
+      label: sanitizeShortLabel(item.label, 40),
+      createdAt: sanitizeIso(item.createdAt) ?? fallbackNow.toISOString(),
+    });
+  }
+  return pruneExpiredGlobalResets(valid, fallbackNow).slice(
+    0,
+    MAX_GLOBAL_RESETS,
+  );
 }
 
 export function createDefaultAppState(now: Date = new Date()): AppStateV1 {
@@ -93,6 +217,8 @@ function sanitizeAccount(raw: unknown, fallbackNow: Date): AccountConfig | null 
   const rawState = isRecord(raw.state) ? raw.state : {};
   const rawShortRuntime = isRecord(rawState.short) ? rawState.short : {};
   const rawWeeklyRuntime = isRecord(rawState.weekly) ? rawState.weekly : {};
+
+  const bonusResets = sanitizeBonusResets(raw.bonusResets, fallbackNow);
 
   return {
     id: raw.id.trim().slice(0, 64),
@@ -156,6 +282,7 @@ function sanitizeAccount(raw: unknown, fallbackNow: Date): AccountConfig | null 
         ? (raw.workMode as AccountWorkMode)
         : "relay",
     poolName: sanitizePoolName(raw.poolName),
+    ...(bonusResets.length > 0 ? { bonusResets } : {}),
     createdAt: sanitizeIso(raw.createdAt) ?? fallbackNow.toISOString(),
   };
 }
@@ -240,12 +367,15 @@ export function validateAndNormalizeState(
       ? rawSelected
       : accounts[0]?.id ?? null;
 
+  const globalResets = sanitizeGlobalResets(parsed.globalResets, now);
+
   return {
     state: {
       schemaVersion: 1,
       accounts,
       selectedAccountId,
       preferences: sanitizePreferences(parsed.preferences),
+      ...(globalResets.length > 0 ? { globalResets } : {}),
       updatedAt: sanitizeIso(parsed.updatedAt) ?? now.toISOString(),
     },
     recoveredFromCorruption: false,

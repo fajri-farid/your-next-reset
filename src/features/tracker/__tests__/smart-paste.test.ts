@@ -46,6 +46,29 @@ describe("parsePlatformResetText (local regex smart paste)", () => {
     expect(thu?.resetsAt.getHours()).toBe(10);
   });
 
+  it("parses tomorrow/besok and explicit month-day calendar dates (EN & ID)", () => {
+    const besok = parsePlatformResetText("Besok jam 07.00", now);
+    expect(besok?.resetsAt.getDate()).toBe(5);
+    expect(besok?.resetsAt.getHours()).toBe(7);
+    expect(besok?.resetsAt.getMinutes()).toBe(0);
+
+    const tomorrow = parsePlatformResetText("Global reset Tomorrow 7:30 AM", now);
+    expect(tomorrow?.resetsAt.getDate()).toBe(5);
+    expect(tomorrow?.resetsAt.getHours()).toBe(7);
+    expect(tomorrow?.resetsAt.getMinutes()).toBe(30);
+
+    const idCal = parsePlatformResetText("Reset global 15 Des 14.30", now);
+    expect(idCal?.resetsAt.getMonth()).toBe(11);
+    expect(idCal?.resetsAt.getDate()).toBe(15);
+    expect(idCal?.resetsAt.getHours()).toBe(14);
+    expect(idCal?.resetsAt.getMinutes()).toBe(30);
+
+    const enCal = parsePlatformResetText("Resets Dec 15, 7:00 AM", now);
+    expect(enCal?.resetsAt.getMonth()).toBe(11);
+    expect(enCal?.resetsAt.getDate()).toBe(15);
+    expect(enCal?.resetsAt.getHours()).toBe(7);
+  });
+
   it("safely returns null on invalid, empty, or oversized inputs", () => {
     expect(parsePlatformResetText("", now)).toBeNull();
     expect(parsePlatformResetText("Hello world, no reset here", now)).toBeNull();

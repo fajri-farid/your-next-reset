@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.2.1";
+export const CURRENT_VERSION = "0.3.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,40 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "0.3.0",
+    date: "2026-12-12",
+    isLatest: true,
+    en: {
+      summary:
+        "Track Global Resets and Banked / Voucher resets so you always see the nearest reset time and never leave quota unused.",
+      added: [
+        "Click Global Reset above your accounts list to add a provider-wide reset (Claude, ChatGPT, Gemini Antigravity) or All accounts reset for 7d + 5h, 5h only, or 7d only, with a live summary strip at the top whenever one is upcoming.",
+        "Click the ticket icon on any account card to add Banked or Voucher resets in two modes: Fixed time or Use anytime (with an optional expiry deadline and Mark used button).",
+        "Account cards automatically highlight the nearest upcoming reset across your normal timer, Global Resets, and Banked / Voucher entries. This is an indicator only, so expired entries never overwrite your normal timer.",
+        "Global Resets and Banked / Voucher deadlines falling today appear as special reset pins directly inside Today's Schedule.",
+      ],
+      improved: [
+        "Account cards and Today's Schedule stay compact in a single row by showing the nearest Global and Banked / Voucher pill with clickable icon +N overflow pills, while both modals separate Saved and Add tabs, support pasting reset text (e.g. Tomorrow 07:00 or Dec 15 07:00), auto-delete expired entries after 24 hours, and show capacity alerts when full.",
+      ],
+    },
+    id: {
+      summary:
+        "Pantau Global Reset dan Banked / Voucher Reset agar kamu langsung tahu waktu reset terdekat dan bisa memaksimalkan kuota sebelum hangus.",
+      added: [
+        "Klik Global Reset di atas daftar akun untuk mencatat jadwal reset global per platform (Claude, ChatGPT, Gemini Antigravity) atau Semua akun dengan cakupan 7h + 5j, 5j saja, atau 7h saja, lengkap dengan strip ringkas di bagian atas saat aktif.",
+        "Klik ikon tiket di kartu akun untuk menambah Voucher atau Banked dalam 2 pilihan: Jam pasti atau Pakai kapan saja (dengan opsional tanggal hangus dan tombol Tandai dipakai).",
+        "Kartu akun otomatis menyorot waktu reset terdekat antara timer normal, Global Reset, dan Banked / Voucher beserta pembanding jadwal normalnya. Fitur ini hanya sebagai penanda, sehingga timer normal tidak pernah tertimpa saat entri lewat atau hangus.",
+        "Global Reset dan Banked / Voucher yang jatuh hari ini langsung tampil sebagai pin khusus di bagian Jadwal Hari Ini.",
+      ],
+      improved: [
+        "Kartu akun dan Jadwal Hari Ini tetap ringkas dalam 1 baris dengan pill terdekat untuk Global dan Banked / Voucher beserta badge ikon +N yang bisa diklik, sedangkan kedua modal memisahkan tab Tersimpan dan Tambah, mendukung tempel teks reset (mis. Besok 07:00 atau 15 Des 07:00), otomatis menghapus entri hangus > 24 jam, serta menampilkan peringatan kapasitas saat penuh.",
+      ],
+    },
+  },
+  {
     version: "0.2.1",
     date: "2026-12-10",
-    isLatest: true,
+    isLatest: false,
     en: {
       summary:
         "More reliable Live Sync across devices with manual Pull / Push controls and real Last sent & Last synced timestamps.",

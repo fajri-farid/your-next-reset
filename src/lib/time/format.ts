@@ -106,3 +106,12 @@ export function formatDurationShort(
   if (minutes > 0 || parts.length === 0) parts.push(`${minutes}${mUnit}`);
   return parts.join(" ");
 }
+
+/**
+ * Formats a `Date` in the browser's local timezone as `YYYY-MM-DDTHH:MM`
+ * for native `<input type="datetime-local">` controls.
+ */
+export function toDateTimeLocalValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}

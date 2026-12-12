@@ -9,6 +9,7 @@ import { AccountFormModal } from "@/features/accounts/components/AccountFormModa
 import { DeleteAccountDialog } from "@/features/accounts/components/DeleteAccountDialog";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
 import { LiveSyncModal } from "@/features/sync/components/LiveSyncModal";
+import { AccountBonusResetModal } from "@/features/tracker/components/AccountBonusResetModal";
 import { AccountCard } from "@/features/tracker/components/AccountCard";
 import {
   AccountsToolbar,
@@ -17,7 +18,10 @@ import {
 import { CompactAccountRow } from "@/features/tracker/components/CompactAccountRow";
 import { DayResetChain } from "@/features/tracker/components/DayResetChain";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
+import { GlobalResetModal } from "@/features/tracker/components/GlobalResetModal";
+import { GlobalResetStrip } from "@/features/tracker/components/GlobalResetStrip";
 import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
+import { getUpcomingGlobalResets } from "@/features/tracker/engine/effective-reset";
 import { useBrowserNotifications } from "@/features/tracker/hooks/use-browser-notifications";
 import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
 import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
@@ -51,6 +55,11 @@ export function TrackerPageView() {
     markFresh,
     clearWeeklyWindow,
     updatePreferences,
+    addGlobalReset,
+    deleteGlobalReset,
+    addAccountBonusReset,
+    markBonusResetUsed,
+    deleteAccountBonusReset,
   } = useNextResetState();
 
   const now = useLiveClock(1000);
@@ -63,6 +72,8 @@ export function TrackerPageView() {
   );
   const [quickModalOpen, setQuickModalOpen] = useState(false);
   const [quickAccountId, setQuickAccountId] = useState<string | null>(null);
+  const [globalModalOpen, setGlobalModalOpen] = useState(false);
+  const [bonusAccountId, setBonusAccountId] = useState<string | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [providerFilter, setProviderFilter] = useState<ProviderId | "all">("all");
   const [viewMode, setViewMode] = useState<AccountsViewMode>("cards");
@@ -244,6 +255,18 @@ export function TrackerPageView() {
   };
 
   const effectiveNow = now ?? new Date(state.updatedAt);
+  const availableProviders: ProviderId[] = (
+    ["claude", "chatgpt", "antigravity"] as const
+  ).filter((provider) =>
+    state.accounts.some((account) => account.provider === provider),
+  );
+  const upcomingGlobalResets = getUpcomingGlobalResets(
+    state.globalResets,
+    effectiveNow,
+  );
+  const bonusAccount = bonusAccountId
+    ? (state.accounts.find((a) => a.id === bonusAccountId) ?? null)
+    : null;
   const filteredAccounts =
     providerFilter === "all"
       ? state.accounts
@@ -308,7 +331,9 @@ export function TrackerPageView() {
                 locale={locale}
                 providerFilter={filteredAccounts.length > 0 ? providerFilter : "all"}
                 viewMode={effectiveViewMode}
+                upcomingGlobalCount={upcomingGlobalResets.length}
                 notificationsEnabled={notificationsEnabled}
+                onOpenGlobalResets={() => setGlobalModalOpen(true)}
                 onToggleNotifications={() => {
                   void handleToggleNotifications();
                 }}
@@ -317,12 +342,20 @@ export function TrackerPageView() {
                 onJumpToSchedule={() => handleJumpToSchedule()}
               />
 
+              <GlobalResetStrip
+                globalResets={state.globalResets}
+                now={effectiveNow}
+                locale={locale}
+                onManage={() => setGlobalModalOpen(true)}
+              />
+
               {effectiveViewMode === "compact" ? (
                 <div className="flex flex-col gap-2.5">
                   {visibleAccounts.map((account) => (
                     <CompactAccountRow
                       key={account.id}
                       account={account}
+                      globalResets={state.globalResets}
                       now={effectiveNow}
                       locale={locale}
                       isSelected={selectedAccount?.id === account.id}
@@ -332,6 +365,7 @@ export function TrackerPageView() {
                       onHitLimit={() => handleHitLimit(account)}
                       onMarkFresh={() => handleMarkFresh(account)}
                       onSetTime={() => handleOpenQuickModal(account.id)}
+                      onManageBonusResets={() => setBonusAccountId(account.id)}
                       onEdit={() => handleOpenEdit(account)}
                       onDelete={() => setDeletingAccount(account)}
                     />
@@ -343,6 +377,7 @@ export function TrackerPageView() {
                     <AccountCard
                       key={account.id}
                       account={account}
+                      globalResets={state.globalResets}
                       now={effectiveNow}
                       locale={locale}
                       isSelected={selectedAccount?.id === account.id}
@@ -353,6 +388,8 @@ export function TrackerPageView() {
                       onHitLimit={() => handleHitLimit(account)}
                       onMarkFresh={() => handleMarkFresh(account)}
                       onSetTime={() => handleOpenQuickModal(account.id)}
+                      onManageBonusResets={() => setBonusAccountId(account.id)}
+                      onManageGlobalResets={() => setGlobalModalOpen(true)}
                       onDownloadedIcs={handleDownloadedIcs}
                       onEdit={() => handleOpenEdit(account)}
                       onDelete={() => setDeletingAccount(account)}
@@ -366,6 +403,7 @@ export function TrackerPageView() {
               <DayResetChain
                 account={selectedAccount}
                 accounts={state.accounts}
+                globalResets={state.globalResets}
                 preferences={state.preferences}
                 now={effectiveNow}
                 locale={locale}
@@ -373,6 +411,8 @@ export function TrackerPageView() {
                 onChangeSleepTime={(sleepTime) =>
                   updatePreferences({ sleepTime })
                 }
+                onManageGlobalResets={() => setGlobalModalOpen(true)}
+                onManageBonusResets={() => setBonusAccountId(selectedAccount.id)}
                 onJumpToAccounts={handleJumpToAccounts}
               />
             ) : null}
@@ -439,6 +479,60 @@ export function TrackerPageView() {
           });
         }}
       />
+      <GlobalResetModal
+        key={globalModalOpen ? "global-open" : "global-closed"}
+        open={globalModalOpen}
+        onClose={() => setGlobalModalOpen(false)}
+        locale={locale}
+        now={effectiveNow}
+        availableProviders={availableProviders}
+        defaultProvider={selectedAccount?.provider ?? availableProviders[0] ?? null}
+        globalResets={state.globalResets}
+        onAddGlobalReset={(draft) => {
+          const outcome = addGlobalReset(draft);
+          if (outcome.limitReached) {
+            pushToast({
+              variant: "limit",
+              title: dict.toasts.globalResetLimitReached,
+            });
+            return;
+          }
+          pushToast({ variant: "ready", title: dict.toasts.globalResetAdded });
+        }}
+        onDeleteGlobalReset={(eventId) => {
+          deleteGlobalReset(eventId);
+          pushToast({ variant: "info", title: dict.toasts.globalResetDeleted });
+        }}
+      />
+
+      <AccountBonusResetModal
+        key={bonusAccount ? `bonus-${bonusAccount.id}` : "bonus-closed"}
+        open={Boolean(bonusAccount)}
+        onClose={() => setBonusAccountId(null)}
+        locale={locale}
+        now={effectiveNow}
+        account={bonusAccount}
+        onAddBonusReset={(accId, draft) => {
+          const outcome = addAccountBonusReset(accId, draft);
+          if (outcome.limitReached) {
+            pushToast({
+              variant: "limit",
+              title: dict.toasts.bonusResetLimitReached,
+            });
+            return;
+          }
+          pushToast({ variant: "ready", title: dict.toasts.bonusResetAdded });
+        }}
+        onMarkUsed={(accId, bonusId) => {
+          markBonusResetUsed(accId, bonusId);
+          pushToast({ variant: "info", title: dict.toasts.bonusResetUsed });
+        }}
+        onDeleteBonusReset={(accId, bonusId) => {
+          deleteAccountBonusReset(accId, bonusId);
+          pushToast({ variant: "info", title: dict.toasts.bonusResetDeleted });
+        }}
+      />
+
       <DeleteAccountDialog
         account={deletingAccount}
         locale={locale}

@@ -14,10 +14,15 @@ import {
 } from "@/lib/storage/local-storage-adapter";
 import { createDefaultAppState } from "@/lib/storage/validator";
 import {
+  addAccountBonusResetState,
   addAccountState,
+  addGlobalResetState,
   applyPlatformResetState,
   clearWeeklyWindowState,
+  deleteAccountBonusResetState,
   deleteAccountState,
+  deleteGlobalResetState,
+  markBonusResetUsedState,
   markFreshState,
   markHitLimitState,
   quickAddPresetState,
@@ -25,11 +30,18 @@ import {
   updateAccountState,
   updateAccountStrategyState,
   updatePreferencesState,
+  type AccountBonusResetDraftInput,
   type AccountDraftInput,
+  type GlobalResetDraftInput,
   type StartWindowResult,
 } from "./state-transitions";
 
-export type { AccountDraftInput, StartWindowResult };
+export type {
+  AccountBonusResetDraftInput,
+  AccountDraftInput,
+  GlobalResetDraftInput,
+  StartWindowResult,
+};
 
 /**
  * React state & `LocalStorageAdapter` controller for the YourNextReset tracker.
@@ -216,6 +228,58 @@ export function useNextResetState() {
     [persistNext],
   );
 
+  const addGlobalReset = useCallback(
+    (draft: GlobalResetDraftInput) => {
+      const { next, event, limitReached } = addGlobalResetState(
+        stateRef.current,
+        draft,
+      );
+      if (event) {
+        persistNext(next);
+      }
+      return { event, limitReached };
+    },
+    [persistNext],
+  );
+
+  const deleteGlobalReset = useCallback(
+    (eventId: string) => {
+      persistNext(deleteGlobalResetState(stateRef.current, eventId));
+    },
+    [persistNext],
+  );
+
+  const addAccountBonusReset = useCallback(
+    (accountId: string, draft: AccountBonusResetDraftInput) => {
+      const { next, entry, limitReached } = addAccountBonusResetState(
+        stateRef.current,
+        accountId,
+        draft,
+      );
+      if (entry) {
+        persistNext(next);
+      }
+      return { entry, limitReached };
+    },
+    [persistNext],
+  );
+
+  const markBonusResetUsed = useCallback(
+    (accountId: string, bonusId: string) => {
+      persistNext(markBonusResetUsedState(stateRef.current, accountId, bonusId));
+    },
+    [persistNext],
+  );
+
+  const deleteAccountBonusReset = useCallback(
+    (accountId: string, bonusId: string) => {
+      persistNext(
+        deleteAccountBonusResetState(stateRef.current, accountId, bonusId),
+      );
+    },
+    [persistNext],
+  );
+
   const replaceState = useCallback((incoming: AppStateV1) => {
     stateRef.current = incoming;
     adapterRef.current?.save(incoming);
@@ -244,5 +308,10 @@ export function useNextResetState() {
     markFresh,
     clearWeeklyWindow,
     updatePreferences,
+    addGlobalReset,
+    deleteGlobalReset,
+    addAccountBonusReset,
+    markBonusResetUsed,
+    deleteAccountBonusReset,
   };
 }

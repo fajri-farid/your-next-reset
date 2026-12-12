@@ -7,17 +7,26 @@ import {
   Play,
   RotateCcw,
   SlidersHorizontal,
+  Ticket,
   Trash2,
 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PROVIDER_PRESETS } from "@/features/accounts/presets";
-import type { AccountConfig } from "@/features/accounts/types";
+import type {
+  AccountConfig,
+  GlobalResetEvent,
+} from "@/features/accounts/types";
+import {
+  getActiveAccountBonusResets,
+  resolveEffectiveWindowReset,
+} from "@/features/tracker/engine/effective-reset";
 import { deriveShortWindowStatus } from "@/features/tracker/engine/window-calc";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { formatClockHHMM, formatCountdown } from "@/lib/time/format";
 
 interface CompactAccountRowProps {
   account: AccountConfig;
+  globalResets: readonly GlobalResetEvent[] | undefined;
   now: Date;
   locale: Locale;
   isSelected: boolean;
@@ -27,6 +36,7 @@ interface CompactAccountRowProps {
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  onManageBonusResets: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -37,6 +47,7 @@ interface CompactAccountRowProps {
  */
 export function CompactAccountRow({
   account,
+  globalResets,
   now,
   locale,
   isSelected,
@@ -46,16 +57,42 @@ export function CompactAccountRow({
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  onManageBonusResets,
   onEdit,
   onDelete,
 }: CompactAccountRowProps) {
   const dict = getDictionary(locale);
   const tAcc = dict.accountsSection;
+  const tSpec = dict.specialResets;
   const shortDerived = deriveShortWindowStatus(
     account.state.short,
     account.shortRule,
     now,
   );
+  const effectiveShort = resolveEffectiveWindowReset({
+    window: "short",
+    normalResetsAt: shortDerived.resetsAt,
+    account,
+    globalResets,
+    now,
+  });
+  const activeBonuses = getActiveAccountBonusResets(account, now);
+  const activeBonusCount = activeBonuses.length;
+  const allActiveBanked =
+    activeBonusCount > 0 && activeBonuses.every((b) => b.kind === "banked");
+  const allActiveVoucher =
+    activeBonusCount > 0 && activeBonuses.every((b) => b.kind === "voucher");
+  const bonusBadgeText = allActiveBanked
+    ? `${activeBonusCount} ${tSpec.kindBanked}`
+    : allActiveVoucher
+      ? `${activeBonusCount} ${tSpec.kindVoucher}`
+      : `${activeBonusCount} ${tSpec.bonusButton}`;
+  const effectiveSourceLabel =
+    effectiveShort.source === "global"
+      ? tSpec.sourceGlobal
+      : effectiveShort.source === "banked"
+        ? tSpec.sourceBanked
+        : tSpec.sourceVoucher;
 
   const isReady = shortDerived.status === "READY";
   const isLimit = shortDerived.status === "HIT_LIMIT";
@@ -81,7 +118,7 @@ export function CompactAccountRow({
 
       <div className="flex min-w-0 items-center justify-between gap-3 sm:flex-1">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate font-display text-sm font-bold text-ink">
               {account.label}
             </h3>
@@ -89,17 +126,30 @@ export function CompactAccountRow({
               status={shortDerived.status}
               label={dict.status[shortDerived.status]}
             />
+            {activeBonusCount > 0 ? (
+              <span className="inline-flex h-5 items-center rounded-full border border-status-soon/45 bg-status-soon/12 px-2 font-mono text-[10px] font-semibold whitespace-nowrap text-ink">
+                {bonusBadgeText}
+              </span>
+            ) : null}
           </div>
           <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
             {providerName} · {hoursLabel}
-            {!isReady && shortDerived.resetsAt
-              ? ` · ${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${formatClockHHMM(shortDerived.resetsAt)}`
-              : ""}
+            {!isReady && effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt
+              ? ` · ${effectiveSourceLabel} ${formatClockHHMM(effectiveShort.resetsAt)}`
+              : !isReady && shortDerived.resetsAt
+                ? ` · ${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${formatClockHHMM(shortDerived.resetsAt)}`
+                : ""}
           </p>
         </div>
 
         <div className="nr-tabular shrink-0 font-mono text-lg font-bold tracking-tight text-ink">
-          {isReady ? "READY" : formatCountdown(shortDerived.remainingMs)}
+          {isReady
+            ? "READY"
+            : formatCountdown(
+                effectiveShort.isEarlierThanNormal
+                  ? effectiveShort.remainingMs
+                  : shortDerived.remainingMs,
+              )}
         </div>
       </div>
 
@@ -159,6 +209,15 @@ export function CompactAccountRow({
         </div>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onManageBonusResets}
+            aria-label={`${tSpec.bonusButton} ${account.label}`}
+            title={tSpec.bonusButton}
+            className="grid size-8 cursor-pointer place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-accent"
+          >
+            <Ticket className="size-3.5" aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={onEdit}

@@ -90,10 +90,10 @@ export function Dialog({
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5 sm:py-4">
         <h2
           id={titleId}
-          className="font-display text-lg font-bold tracking-tight text-ink"
+          className="min-w-0 font-display text-base leading-snug font-bold tracking-tight text-ink sm:text-lg"
         >
           {title}
         </h2>
@@ -101,7 +101,7 @@ export function Dialog({
           type="button"
           onClick={() => dialogRef.current?.close("cancel")}
           aria-label={closeLabel}
-          className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+          className="shrink-0 cursor-pointer rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
         >
           <X className="size-4" aria-hidden="true" />
         </button>

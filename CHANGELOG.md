@@ -4,6 +4,21 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-12
+
+Pantau **Global Reset** dan **Banked / Voucher Reset** agar kamu langsung tahu waktu reset terdekat dan bisa memaksimalkan kuota sebelum hangus.
+
+### Ditambahkan
+
+- **Jadwal Global Reset (Input 1× untuk Banyak Akun)**: Klik tombol **Global Reset** di atas daftar akun untuk mencatat reset global per platform (**Claude**, **ChatGPT**, **Gemini Antigravity**) atau **Semua akun** dengan cakupan `7h + 5j`, `5j saja`, atau `7h saja`. Selama ada jadwal aktif, strip ringkas otomatis muncul di bagian atas.
+- **Banked & Voucher Reset per Akun**: Klik ikon tiket pada kartu akun untuk menambah **Voucher** atau **Banked** dalam 2 pilihan waktu: **Jam pasti** (terjadwal) atau **Pakai kapan saja** (plus opsional tanggal hangus dan tombol **Tandai dipakai**).
+- **Countdown Otomatis Pakai Waktu Terdekat**: Kartu akun membandingkan timer normal dengan jadwal Global Reset dan Banked/Voucher yang aktif lalu menyorot waktu terdekat beserta pembanding jadwal normalnya. Fitur ini hanya sebagai penanda, jadi timer normal tidak akan berubah otomatis saat entri lewat atau hangus.
+- **Penanda Reset Khusus di Jadwal Hari Ini**: Jika ada Global Reset atau Banked/Voucher yang jatuh hari ini, pin pengingatnya langsung tampil di bagian **Jadwal Hari Ini**.
+
+### Ditingkatkan
+
+- **Tampilan Pill 1 Baris, Tab Tersimpan/Tambah & Tempel Teks Cepat**: Kartu akun dan **Jadwal Hari Ini** hanya menampilkan pill terdekat untuk Global dan Banked/Voucher lengkap dengan badge ikon `+N` yang bisa diklik untuk langsung melihat daftar lengkapnya. Modal Global Reset dan Banked/Voucher memisahkan tab **Tersimpan** dan **Tambah**, mendukung **Tempel teks reset dari aplikasi** (mis. `Besok 07:00`, `15 Des 07:00`, atau `Reset dalam 1hari 4j`), otomatis menghapus entri yang hangus/terpakai setelah > 24 jam, serta menampilkan peringatan batas kapasitas saat daftar penuh.
+
 ## [0.2.1] - 2026-12-10
 
 Live Sync lintas perangkat lebih andal dengan tombol manual **Ambil terbaru** / **Kirim data ini** serta info waktu real **Terakhir dikirim** & **Terakhir sinkron**.
