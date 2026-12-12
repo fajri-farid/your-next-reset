@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.4.0";
+export const CURRENT_VERSION = "0.5.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,38 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "0.5.0",
+    date: "2026-12-13",
+    isLatest: true,
+    en: {
+      summary: "Record how much AI quota each account has left and see which account you can use next.",
+      added: [
+        "Use the % left chip on an account card or in Pocket to record the short session and 7-day quota separately.",
+        "In Set Time, paste usage percentages and reset times together. The preview converts percentages used into percentages left before you save.",
+        "When an account runs low or hits a limit, Relay can suggest another account. If all accounts are on cooldown, it shows the earliest known unlock time.",
+      ],
+      improved: [
+        "When both limits are exhausted, an account stays locked until both recover. Today's Schedule uses the weekly limit when planning the next session.",
+        "After a reset, old quota values disappear and you can record a fresh percentage. A weekly limit with no reset time stays marked as locked.",
+      ],
+    },
+    id: {
+      summary: "Catat sisa kuota AI tiap akun dan lihat akun mana yang bisa kamu pakai berikutnya.",
+      added: [
+        "Gunakan tombol Sisa % pada kartu akun atau di Pocket untuk mencatat kuota sesi pendek dan 7 hari secara terpisah.",
+        "Di Atur Jam, tempel persentase pemakaian beserta waktu reset. Pratinjau mengubah persentase terpakai menjadi sisa kuota sebelum kamu menyimpan.",
+        "Saat kuota menipis atau habis, Relay bisa menyarankan akun lain. Jika semua akun terkunci, Relay menampilkan waktu pulih paling awal yang diketahui.",
+      ],
+      improved: [
+        "Jika kedua limit habis, akun tetap terkunci sampai keduanya pulih. Jadwal Hari Ini memperhitungkan limit mingguan saat menyusun sesi berikutnya.",
+        "Setelah reset, angka kuota lama hilang dan kamu bisa mencatat persentase baru. Limit mingguan tanpa waktu reset tetap ditandai terkunci.",
+      ],
+    },
+  },
+  {
     version: "0.4.0",
     date: "2026-12-12",
-    isLatest: true,
+    isLatest: false,
     en: {
       summary:
         "Check and update your AI quota timers faster with Pocket mode (/pocket) — a clean, thumb-friendly view for phones and floating desktop mini-windows.",

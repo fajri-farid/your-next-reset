@@ -17,6 +17,7 @@ interface AccountCardActionsProps {
   accountId: string;
   accountLabel: string;
   hasLauncherUrl: boolean;
+  weeklyBlocked: boolean;
   isReady: boolean;
   isLimit: boolean;
   resetsAt: Date | null;
@@ -41,6 +42,7 @@ export function AccountCardActions({
   accountId,
   accountLabel,
   hasLauncherUrl,
+  weeklyBlocked,
   isReady,
   isLimit,
   resetsAt,
@@ -66,7 +68,7 @@ export function AccountCardActions({
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        {isReady ? (
+        {weeklyBlocked ? null : isReady ? (
           <button
             type="button"
             onClick={onOpenAndStart}

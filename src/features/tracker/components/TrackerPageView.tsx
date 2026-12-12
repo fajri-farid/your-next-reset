@@ -21,7 +21,14 @@ import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsS
 import { GlobalResetModal } from "@/features/tracker/components/GlobalResetModal";
 import { GlobalResetStrip } from "@/features/tracker/components/GlobalResetStrip";
 import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
+import { RelaySignalStrip } from "@/features/tracker/components/RelaySignalStrip";
 import { getUpcomingGlobalResets } from "@/features/tracker/engine/effective-reset";
+import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
+import { evaluateRelaySignal } from "@/features/tracker/engine/relay-signal";
+import {
+  buildQuotaUpdateToast,
+  buildSmartBundleToast,
+} from "@/features/tracker/utils/quota-toast";
 import { useBrowserNotifications } from "@/features/tracker/hooks/use-browser-notifications";
 import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
 import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
@@ -51,6 +58,8 @@ export function TrackerPageView() {
     selectAccount,
     startShortWindow,
     applyPlatformReset,
+    updateWindowQuota,
+    applySmartQuotaBundle,
     markHitLimit,
     markFresh,
     clearWeeklyWindow,
@@ -234,6 +243,28 @@ export function TrackerPageView() {
     setQuickModalOpen(true);
   };
 
+  const handleUpdateQuota = (
+    account: AccountConfig,
+    scope: "short" | "weekly",
+    remainingPct: number | null,
+    options?: { clearHitLimit?: boolean },
+  ) => {
+    updateWindowQuota(account.id, scope, remainingPct, options);
+    pushToast(buildQuotaUpdateToast({ account, scope, remainingPct, locale }));
+  };
+
+  const handleApplySmartBundle = (
+    accountId: string,
+    bundle: ParsedSmartQuotaPaste,
+    forceHitLimit: boolean,
+  ) => {
+    applySmartQuotaBundle(accountId, bundle, { forceHitLimit, syncWeekly: true });
+    const account = state.accounts.find((a) => a.id === accountId);
+    pushToast(
+      buildSmartBundleToast({ account, bundle, forceHitLimit, locale }),
+    );
+  };
+
   const handleToggleNotifications = async () => {
     const outcome = await toggleNotifications();
     if (outcome === "enabled") {
@@ -264,6 +295,14 @@ export function TrackerPageView() {
     state.globalResets,
     effectiveNow,
   );
+  const relaySignal = evaluateRelaySignal(
+    state.accounts,
+    state.globalResets,
+    effectiveNow,
+    selectedAccount?.id ?? null,
+  );
+  const relayNextUpId =
+    relaySignal?.kind === "switch" ? relaySignal.recommended.account.id : null;
   const bonusAccount = bonusAccountId
     ? (state.accounts.find((a) => a.id === bonusAccountId) ?? null)
     : null;
@@ -349,6 +388,14 @@ export function TrackerPageView() {
                 onManage={() => setGlobalModalOpen(true)}
               />
 
+              <RelaySignalStrip
+                signal={relaySignal}
+                locale={locale}
+                selectedAccountId={selectedAccount?.id ?? null}
+                onStartAccount={handleOpenAndStart}
+                onSelectAccount={selectAccount}
+              />
+
               {effectiveViewMode === "compact" ? (
                 <div className="flex flex-col gap-2.5">
                   {visibleAccounts.map((account) => (
@@ -359,12 +406,16 @@ export function TrackerPageView() {
                       now={effectiveNow}
                       locale={locale}
                       isSelected={selectedAccount?.id === account.id}
+                      isRelayNextUp={relayNextUpId === account.id}
                       onSelect={() => selectAccount(account.id)}
                       onJumpToSchedule={() => handleJumpToSchedule(account.id)}
                       onOpenAndStart={() => handleOpenAndStart(account)}
                       onHitLimit={() => handleHitLimit(account)}
                       onMarkFresh={() => handleMarkFresh(account)}
                       onSetTime={() => handleOpenQuickModal(account.id)}
+                      onUpdateQuota={(scope, pct) =>
+                        handleUpdateQuota(account, scope, pct)
+                      }
                       onManageBonusResets={() => setBonusAccountId(account.id)}
                       onEdit={() => handleOpenEdit(account)}
                       onDelete={() => setDeletingAccount(account)}
@@ -381,6 +432,7 @@ export function TrackerPageView() {
                       now={effectiveNow}
                       locale={locale}
                       isSelected={selectedAccount?.id === account.id}
+                      isRelayNextUp={relayNextUpId === account.id}
                       hasMultipleAccounts={state.accounts.length > 1}
                       onSelect={() => selectAccount(account.id)}
                       onJumpToSchedule={() => handleJumpToSchedule(account.id)}
@@ -388,6 +440,9 @@ export function TrackerPageView() {
                       onHitLimit={() => handleHitLimit(account)}
                       onMarkFresh={() => handleMarkFresh(account)}
                       onSetTime={() => handleOpenQuickModal(account.id)}
+                      onUpdateQuota={(scope, pct) =>
+                        handleUpdateQuota(account, scope, pct)
+                      }
                       onManageBonusResets={() => setBonusAccountId(account.id)}
                       onManageGlobalResets={() => setGlobalModalOpen(true)}
                       onDownloadedIcs={handleDownloadedIcs}
@@ -440,25 +495,37 @@ export function TrackerPageView() {
         account={
           state.accounts.find((a) => a.id === quickAccountId) ?? selectedAccount
         }
-        onStartFromTime={(accId, startedAt, markHitLimit) => {
+        onStartFromTime={(accId, startedAt, markHitLimit, remainingPct) => {
           const result = startShortWindow(accId, startedAt, {
             syncWeekly: true,
             markHitLimit,
+            remainingPct,
           });
           const acc = state.accounts.find((a) => a.id === accId);
           pushToast({
-            variant: markHitLimit ? "limit" : "ready",
+            variant: markHitLimit || remainingPct === 0 ? "limit" : "ready",
             title: `${dict.toasts.resetUpdated}${acc ? ` · ${acc.label}` : ""}`,
             body: result
-              ? `${dict.accountsSection.resetsAt} ${formatClockHHMM(result.resetsAt)}`
+              ? `${dict.accountsSection.resetsAt} ${formatClockHHMM(result.resetsAt)}${
+                  typeof remainingPct === "number"
+                    ? ` · ${remainingPct}% ${dict.quota.leftSuffix}`
+                    : ""
+                }`
               : undefined,
           });
         }}
-        onApplyPlatformReset={(accId, resetsAt, scope, markHitLimit) => {
+        onApplyPlatformReset={(
+          accId,
+          resetsAt,
+          scope,
+          markHitLimit,
+          remainingPct,
+        ) => {
           applyPlatformReset(accId, resetsAt, {
             scope,
             markHitLimit,
             syncWeekly: true,
+            remainingPct,
           });
           const acc = state.accounts.find((a) => a.id === accId);
           const formattedReset =
@@ -466,10 +533,23 @@ export function TrackerPageView() {
               ? formatWeekdayClock(resetsAt, locale)
               : formatClockHHMM(resetsAt);
           pushToast({
-            variant: markHitLimit ? "limit" : "ready",
+            variant: markHitLimit || remainingPct === 0 ? "limit" : "ready",
             title: `${dict.toasts.resetUpdated}${acc ? ` · ${acc.label}` : ""}`,
-            body: `${dict.accountsSection.resetsAt} ${formattedReset}`,
+            body: `${dict.accountsSection.resetsAt} ${formattedReset}${
+              typeof remainingPct === "number"
+                ? ` · ${remainingPct}% ${dict.quota.leftSuffix}`
+                : ""
+            }`,
           });
+        }}
+        onApplySmartBundle={handleApplySmartBundle}
+        onUpdateQuota={(accId, scope, remainingPct, options) => {
+          const acc = state.accounts.find((a) => a.id === accId);
+          if (acc) {
+            handleUpdateQuota(acc, scope, remainingPct, options);
+          } else {
+            updateWindowQuota(accId, scope, remainingPct, options);
+          }
         }}
         onClearWeekly={(accId) => {
           clearWeeklyWindow(accId);

@@ -11,7 +11,14 @@ import { PocketHeader } from "@/features/pocket/components/PocketHeader";
 import { useWakeLock } from "@/features/pocket/hooks/use-wake-lock";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
 import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
-import { deriveShortWindowStatus } from "@/features/tracker/engine/window-calc";
+import { RelaySignalStrip } from "@/features/tracker/components/RelaySignalStrip";
+import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
+import { evaluateRelaySignal } from "@/features/tracker/engine/relay-signal";
+import {
+  buildQuotaUpdateToast,
+  buildSmartBundleToast,
+} from "@/features/tracker/utils/quota-toast";
+import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
 import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
 import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
 import { useLiveSync } from "@/hooks/use-live-sync";
@@ -33,6 +40,8 @@ export function PocketPageView() {
     quickAddPreset,
     startShortWindow,
     applyPlatformReset,
+    updateWindowQuota,
+    applySmartQuotaBundle,
     markHitLimit,
     markFresh,
     clearWeeklyWindow,
@@ -160,17 +169,46 @@ export function PocketPageView() {
     setQuickModalOpen(true);
   };
 
+  const handleUpdateQuota = (
+    account: AccountConfig,
+    scope: "short" | "weekly",
+    remainingPct: number | null,
+    options?: { clearHitLimit?: boolean },
+  ) => {
+    updateWindowQuota(account.id, scope, remainingPct, options);
+    pushToast(buildQuotaUpdateToast({ account, scope, remainingPct, locale }));
+  };
+
+  const handleApplySmartBundle = (
+    accountId: string,
+    bundle: ParsedSmartQuotaPaste,
+    forceHitLimit: boolean,
+  ) => {
+    applySmartQuotaBundle(accountId, bundle, { forceHitLimit, syncWeekly: true });
+    const account = state.accounts.find((a) => a.id === accountId);
+    pushToast(
+      buildSmartBundleToast({ account, bundle, forceHitLimit, locale }),
+    );
+  };
+
+  const relaySignal = evaluateRelaySignal(
+    state.accounts,
+    state.globalResets,
+    effectiveNow,
+  );
+  // Keep Pocket mode distraction-free: surface relay strip only for actionable switches or full cooldowns.
+  const pocketRelaySignal =
+    relaySignal && relaySignal.kind !== "best" ? relaySignal : null;
+  const relayNextUpId =
+    relaySignal?.kind === "switch" ? relaySignal.recommended.account.id : null;
+
   const summaryParts: string[] = [];
   if (hydrated && state.accounts.length > 0) {
     let readyCount = 0;
     let activeCount = 0;
     let limitCount = 0;
     for (const account of state.accounts) {
-      const derived = deriveShortWindowStatus(
-        account.state.short,
-        account.shortRule,
-        effectiveNow,
-      );
+      const derived = deriveAccountAvailability(account, undefined, effectiveNow);
       if (derived.status === "READY") readyCount += 1;
       else if (derived.status === "HIT_LIMIT") limitCount += 1;
       else activeCount += 1;
@@ -218,22 +256,34 @@ export function PocketPageView() {
             onQuickAdd={handleQuickAdd}
           />
         ) : (
-          <ul role="list" className="flex list-none flex-col gap-3 p-0">
-            {state.accounts.map((account) => (
-              <li key={account.id}>
-                <PocketAccountCard
-                  account={account}
-                  globalResets={state.globalResets}
-                  now={effectiveNow}
-                  locale={locale}
-                  onOpenAndStart={() => handleOpenAndStart(account)}
-                  onHitLimit={() => handleHitLimit(account)}
-                  onMarkFresh={() => handleMarkFresh(account)}
-                  onSetTime={() => handleOpenQuickModal(account.id)}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <RelaySignalStrip
+              signal={pocketRelaySignal}
+              locale={locale}
+              compact
+              onStartAccount={handleOpenAndStart}
+            />
+            <ul role="list" className="flex list-none flex-col gap-3 p-0">
+              {state.accounts.map((account) => (
+                <li key={account.id}>
+                  <PocketAccountCard
+                    account={account}
+                    globalResets={state.globalResets}
+                    now={effectiveNow}
+                    locale={locale}
+                    isRelayNextUp={relayNextUpId === account.id}
+                    onOpenAndStart={() => handleOpenAndStart(account)}
+                    onHitLimit={() => handleHitLimit(account)}
+                    onMarkFresh={() => handleMarkFresh(account)}
+                    onSetTime={() => handleOpenQuickModal(account.id)}
+                    onUpdateQuota={(scope, pct) =>
+                      handleUpdateQuota(account, scope, pct)
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </main>
 
@@ -267,25 +317,31 @@ export function PocketPageView() {
         locale={locale}
         now={effectiveNow}
         account={quickTargetAccount}
-        onStartFromTime={(accId, startedAt, markHit) => {
+        onStartFromTime={(accId, startedAt, markHit, remainingPct) => {
           const result = startShortWindow(accId, startedAt, {
             syncWeekly: true,
             markHitLimit: markHit,
+            remainingPct,
           });
           const acc = state.accounts.find((a) => a.id === accId);
           pushToast({
-            variant: markHit ? "limit" : "ready",
+            variant: markHit || remainingPct === 0 ? "limit" : "ready",
             title: `${dict.toasts.resetUpdated}${acc ? ` · ${acc.label}` : ""}`,
             body: result
-              ? `${dict.accountsSection.resetsAt} ${formatClockHHMM(result.resetsAt)}`
+              ? `${dict.accountsSection.resetsAt} ${formatClockHHMM(result.resetsAt)}${
+                  typeof remainingPct === "number"
+                    ? ` · ${remainingPct}% ${dict.quota.leftSuffix}`
+                    : ""
+                }`
               : undefined,
           });
         }}
-        onApplyPlatformReset={(accId, resetsAt, scope, markHit) => {
+        onApplyPlatformReset={(accId, resetsAt, scope, markHit, remainingPct) => {
           applyPlatformReset(accId, resetsAt, {
             scope,
             markHitLimit: markHit,
             syncWeekly: true,
+            remainingPct,
           });
           const acc = state.accounts.find((a) => a.id === accId);
           const formattedReset =
@@ -293,10 +349,23 @@ export function PocketPageView() {
               ? formatWeekdayClock(resetsAt, locale)
               : formatClockHHMM(resetsAt);
           pushToast({
-            variant: markHit ? "limit" : "ready",
+            variant: markHit || remainingPct === 0 ? "limit" : "ready",
             title: `${dict.toasts.resetUpdated}${acc ? ` · ${acc.label}` : ""}`,
-            body: `${dict.accountsSection.resetsAt} ${formattedReset}`,
+            body: `${dict.accountsSection.resetsAt} ${formattedReset}${
+              typeof remainingPct === "number"
+                ? ` · ${remainingPct}% ${dict.quota.leftSuffix}`
+                : ""
+            }`,
           });
+        }}
+        onApplySmartBundle={handleApplySmartBundle}
+        onUpdateQuota={(accId, scope, remainingPct, options) => {
+          const acc = state.accounts.find((a) => a.id === accId);
+          if (acc) {
+            handleUpdateQuota(acc, scope, remainingPct, options);
+          } else {
+            updateWindowQuota(accId, scope, remainingPct, options);
+          }
         }}
         onClearWeekly={(accId) => {
           clearWeeklyWindow(accId);

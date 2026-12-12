@@ -2,6 +2,7 @@
 
 import {
   ArrowDown,
+  ArrowLeftRight,
   Flame,
   Pencil,
   Play,
@@ -16,13 +17,13 @@ import type {
   AccountConfig,
   GlobalResetEvent,
 } from "@/features/accounts/types";
+import { QuotaChipButton } from "@/features/tracker/components/QuotaChipButton";
 import {
   getActiveAccountBonusResets,
-  resolveEffectiveWindowReset,
 } from "@/features/tracker/engine/effective-reset";
-import { deriveShortWindowStatus } from "@/features/tracker/engine/window-calc";
+import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import { formatClockHHMM, formatCountdown } from "@/lib/time/format";
+import { formatClockHHMM, formatCountdown, formatWeekdayClock } from "@/lib/time/format";
 
 interface CompactAccountRowProps {
   account: AccountConfig;
@@ -30,12 +31,14 @@ interface CompactAccountRowProps {
   now: Date;
   locale: Locale;
   isSelected: boolean;
+  isRelayNextUp?: boolean;
   onSelect: () => void;
   onJumpToSchedule: () => void;
   onOpenAndStart: () => void;
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  onUpdateQuota: (scope: "short" | "weekly", remainingPct: number | null) => void;
   onManageBonusResets: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -51,12 +54,14 @@ export function CompactAccountRow({
   now,
   locale,
   isSelected,
+  isRelayNextUp = false,
   onSelect,
   onJumpToSchedule,
   onOpenAndStart,
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  onUpdateQuota,
   onManageBonusResets,
   onEdit,
   onDelete,
@@ -64,18 +69,10 @@ export function CompactAccountRow({
   const dict = getDictionary(locale);
   const tAcc = dict.accountsSection;
   const tSpec = dict.specialResets;
-  const shortDerived = deriveShortWindowStatus(
-    account.state.short,
-    account.shortRule,
-    now,
-  );
-  const effectiveShort = resolveEffectiveWindowReset({
-    window: "short",
-    normalResetsAt: shortDerived.resetsAt,
-    account,
-    globalResets,
-    now,
-  });
+  const {
+    status, shortDerived, effectiveShort, shortQuota, weeklyQuota,
+    weeklyBlocked, effectiveUnlockAt,
+  } = deriveAccountAvailability(account, globalResets, now);
   const activeBonuses = getActiveAccountBonusResets(account, now);
   const activeBonusCount = activeBonuses.length;
   const allActiveBanked =
@@ -94,10 +91,13 @@ export function CompactAccountRow({
         ? tSpec.sourceBanked
         : tSpec.sourceVoucher;
 
-  const isReady = shortDerived.status === "READY";
-  const isLimit = shortDerived.status === "HIT_LIMIT";
+  const blockedCountdown = weeklyBlocked && effectiveUnlockAt
+    ? formatCountdown(+effectiveUnlockAt - +now)
+    : "—";
+  const isReady = status === "READY";
+  const isLimit = status === "HIT_LIMIT";
   const providerName = PROVIDER_PRESETS[account.provider].displayName;
-  const hoursLabel = `${Math.round((account.shortRule.durationMinutes / 60) * 10) / 10}h`;
+  const hoursLabel = `${Math.round((account.shortRule.durationMinutes / 60) * 10) / 10}${locale === "id" ? "j" : "h"}`;
 
   return (
     <article
@@ -123,8 +123,22 @@ export function CompactAccountRow({
               {account.label}
             </h3>
             <StatusBadge
-              status={shortDerived.status}
-              label={dict.status[shortDerived.status]}
+              status={status}
+              label={dict.status[status]}
+            />
+            {isRelayNextUp ? (
+              <span className="inline-flex h-5 items-center gap-1 rounded-full border border-status-ready/45 bg-status-ready/14 px-2 font-mono text-[10px] font-bold whitespace-nowrap text-status-ready">
+                <ArrowLeftRight className="size-2.5 shrink-0" aria-hidden="true" />
+                <span>{dict.relay.nextUpBadge}</span>
+              </span>
+            ) : null}
+            <QuotaChipButton
+              account={account}
+              shortQuota={shortQuota}
+              weeklyQuota={weeklyQuota}
+              locale={locale}
+              compact
+              onUpdateQuota={onUpdateQuota}
             />
             {activeBonusCount > 0 ? (
               <span className="inline-flex h-5 items-center rounded-full border border-status-soon/45 bg-status-soon/12 px-2 font-mono text-[10px] font-semibold whitespace-nowrap text-ink">
@@ -134,7 +148,7 @@ export function CompactAccountRow({
           </div>
           <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
             {providerName} · {hoursLabel}
-            {!isReady && effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt
+            {weeklyBlocked ? " · " + tAcc.weeklyLimit + (effectiveUnlockAt ? " · " + formatWeekdayClock(effectiveUnlockAt, locale) : "") : !isReady && effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt
               ? ` · ${effectiveSourceLabel} ${formatClockHHMM(effectiveShort.resetsAt)}`
               : !isReady && shortDerived.resetsAt
                 ? ` · ${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${formatClockHHMM(shortDerived.resetsAt)}`
@@ -143,7 +157,7 @@ export function CompactAccountRow({
         </div>
 
         <div className="nr-tabular shrink-0 font-mono text-lg font-bold tracking-tight text-ink">
-          {isReady
+          {weeklyBlocked ? blockedCountdown : isReady
             ? "READY"
             : formatCountdown(
                 effectiveShort.isEarlierThanNormal
@@ -158,7 +172,7 @@ export function CompactAccountRow({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-1.5">
-          {isReady ? (
+          {weeklyBlocked ? null : isReady ? (
             <button
               type="button"
               onClick={onOpenAndStart}

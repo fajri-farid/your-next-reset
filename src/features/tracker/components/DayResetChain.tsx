@@ -18,7 +18,7 @@ import { BedtimeControl } from "@/features/tracker/components/BedtimeControl";
 import { projectDayResetChain } from "@/features/tracker/engine/day-projection";
 import { getTodaySpecialResetMarkers } from "@/features/tracker/engine/effective-reset";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import { formatClockHHMM, formatDurationShort } from "@/lib/time/format";
+import { formatClockHHMM, formatDurationShort, formatWeekdayClock } from "@/lib/time/format";
 
 interface DayResetChainProps {
   account: AccountConfig;
@@ -67,6 +67,7 @@ export function DayResetChain({
     account,
     { ...preferences, sessionBufferMinutes: 0 },
     now,
+    globalResets,
   );
   const todayMarkers = getTodaySpecialResetMarkers(account, globalResets, now);
   const formatScopeTag = (scope: ResetImpactScope) =>
@@ -173,7 +174,13 @@ export function DayResetChain({
 
       <div className="nr-card flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink">
-          <p>
+          {projection.weeklyBlock ? (
+            <p className="font-semibold text-status-limit">
+              {dict.accountsSection.weeklyLimit} · {projection.weeklyBlock.unlockAt
+                ? formatWeekdayClock(projection.weeklyBlock.unlockAt, locale)
+                : dict.relay.unknownUnlock}
+            </p>
+          ) : <p>
             <strong className="nr-tabular font-mono text-accent">
               {projection.drift.sessionsBeforeSleep}
             </strong>{" "}
@@ -186,7 +193,7 @@ export function DayResetChain({
             <strong className="nr-tabular font-mono">
               {nextSlot ? formatClockHHMM(nextSlot.resetsAt) : "—"}
             </strong>
-          </p>
+          </p>}
 
           {projection.drift.isDrifted && projection.drift.previousResetAt ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs text-ink-muted">

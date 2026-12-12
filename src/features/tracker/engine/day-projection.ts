@@ -1,14 +1,16 @@
 import type {
   AccountConfig,
+  GlobalResetEvent,
   UserPreferences,
 } from "@/features/accounts/types";
 import { parseClockHHMM } from "@/lib/time/format";
 import {
   computeResetTime,
   computeSafePingWindow,
-  deriveShortWindowStatus,
   type SafePingWindow,
 } from "./window-calc";
+
+import { deriveAccountAvailability } from "./account-availability";
 
 const MS_PER_MINUTE = 60 * 1000;
 const MAX_PROJECTION_SLOTS = 6;
@@ -48,6 +50,7 @@ function isSameLocalDay(a: Date, b: Date): boolean {
 }
 
 export interface DayChainProjection {
+  weeklyBlock?: { unlockAt: Date | null };
   slots: DayProjectionSlot[];
   sleepCutoff: Date;
   bufferMinutes: 0 | 15 | 30;
@@ -93,6 +96,7 @@ export function projectDayResetChain(
   account: AccountConfig,
   prefs: UserPreferences,
   now: Date,
+  globalResets?: readonly GlobalResetEvent[],
 ): DayChainProjection {
   const sleepCutoff = buildSleepCutoff(prefs, now);
   const bufferMs = prefs.sessionBufferMinutes * MS_PER_MINUTE;
@@ -117,14 +121,14 @@ export function projectDayResetChain(
   }
 
   // 2. Add currently active / hit-limit / reset-soon slot if running.
-  const derived = deriveShortWindowStatus(
-    account.state.short,
-    account.shortRule,
-    now,
-  );
+  const { shortDerived: derived, weeklyBlocked, effectiveUnlockAt } =
+    deriveAccountAvailability(account, globalResets, now);
 
   let cursorStart: Date;
-  if (derived.status !== "READY" && derived.startedAt && derived.resetsAt) {
+  if (weeklyBlocked) {
+    // An unknown weekly unlock must not generate speculative sessions.
+    cursorStart = effectiveUnlockAt ?? sleepCutoff;
+  } else if (derived.status !== "READY" && derived.startedAt && derived.resetsAt) {
     slots.push({
       index: slots.length + 1,
       startedAt: derived.startedAt,
@@ -141,7 +145,7 @@ export function projectDayResetChain(
   }
 
   // 3. Project remaining slots for the day with auto-reflow & buffer.
-  while (slots.length < MAX_PROJECTION_SLOTS) {
+  while (slots.length < MAX_PROJECTION_SLOTS && (!weeklyBlocked || cursorStart < sleepCutoff)) {
     const slotStart = new Date(cursorStart.getTime());
     const slotEnd = computeResetTime(slotStart, account.shortRule);
     const exceedsSleep = slotEnd.getTime() > sleepCutoff.getTime();
@@ -190,6 +194,7 @@ export function projectDayResetChain(
 
   return {
     slots,
+    weeklyBlock: weeklyBlocked ? { unlockAt: effectiveUnlockAt } : undefined,
     sleepCutoff,
     bufferMinutes: prefs.sessionBufferMinutes,
     drift: {
@@ -198,7 +203,7 @@ export function projectDayResetChain(
       previousResetAt,
       sessionsBeforeSleep,
       hasAfterSleepOverflow,
-      recoversTomorrowMorning: account.shortRule.triggerMode === "triggered",
+      recoversTomorrowMorning: !weeklyBlocked && account.shortRule.triggerMode === "triggered",
     },
   };
 }

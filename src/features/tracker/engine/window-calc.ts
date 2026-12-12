@@ -141,7 +141,9 @@ function evaluateWindow(params: {
     effectiveStartedAt = new Date(
       effectiveResetsAt.getTime() - params.durationMs,
     );
-    isHitLimit = false;
+    // A recent check-in may belong to a newer fixed cycle.
+    const hitAt = parseValidDate(params.hitLimitAtIso);
+    isHitLimit = hitAt !== null && hitAt >= effectiveStartedAt;
   }
 
   const remainingMs = Math.max(

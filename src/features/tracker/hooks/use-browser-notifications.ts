@@ -5,7 +5,7 @@ import type {
   AccountConfig,
   DerivedWindowStatus,
 } from "@/features/accounts/types";
-import { deriveShortWindowStatus } from "@/features/tracker/engine/window-calc";
+import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { formatClockHHMM } from "@/lib/time/format";
 
@@ -101,11 +101,7 @@ export function useBrowserNotifications(
     const nextMap = new Map<string, DerivedWindowStatus>();
 
     for (const account of accounts) {
-      const derived = deriveShortWindowStatus(
-        account.state.short,
-        account.shortRule,
-        now,
-      );
+      const derived = deriveAccountAvailability(account, undefined, now);
       nextMap.set(account.id, derived.status);
 
       if (!seededRef.current) continue;
@@ -118,8 +114,8 @@ export function useBrowserNotifications(
           tag: `nextreset-ready-${account.id}`,
         });
       } else if (prevStatus === "ACTIVE" && derived.status === "RESET_SOON") {
-        const resetClock = derived.resetsAt
-          ? formatClockHHMM(derived.resetsAt)
+        const resetClock = derived.shortDerived.resetsAt
+          ? formatClockHHMM(derived.shortDerived.resetsAt)
           : "";
         new window.Notification(`${account.label} ${dict.notifSoonTitle}`, {
           body: resetClock

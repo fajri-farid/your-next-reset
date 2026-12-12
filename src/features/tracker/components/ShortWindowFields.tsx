@@ -39,7 +39,7 @@ export function ShortWindowFields({
     <>
       <div className="flex flex-col gap-1.5">
         <span className="text-xs font-semibold text-ink">{dict.offsetLabel}</span>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {OFFSET_PRESETS.map((item) => {
             const selected =
               !hasPasteText && !manualStartTime && offsetMinutes === item.minutesAgo;
@@ -48,7 +48,7 @@ export function ShortWindowFields({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectOffset(item.minutesAgo)}
-                className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-semibold transition-colors ${
                   selected
                     ? "border-accent bg-accent/15 text-ink"
                     : "border-border bg-surface-muted text-ink-muted hover:text-ink"

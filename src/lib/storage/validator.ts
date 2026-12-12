@@ -13,6 +13,7 @@ import type {
   GlobalResetEvent,
   GlobalResetTarget,
   ProviderId,
+  QuotaRemainingSnapshot,
   ResetImpactScope,
   RoundingMode,
   UserPreferences,
@@ -24,6 +25,9 @@ import {
   pruneExpiredBonusResets,
   pruneExpiredGlobalResets,
 } from "@/features/tracker/engine/effective-reset";
+import {
+  clampRemainingPct,
+} from "@/features/tracker/engine/quota-remaining";
 import {
   clampShortDurationMinutes,
   clampWeeklyDurationDays,
@@ -181,6 +185,19 @@ function sanitizeIso(value: unknown): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
+function sanitizeQuotaSnapshot(raw: unknown): QuotaRemainingSnapshot | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (typeof raw.remainingPct !== "number" || !Number.isFinite(raw.remainingPct)) {
+    return undefined;
+  }
+  const updatedAt = sanitizeIso(raw.updatedAt);
+  if (!updatedAt) return undefined;
+  return {
+    remainingPct: clampRemainingPct(raw.remainingPct),
+    updatedAt,
+  };
+}
+
 function sanitizeCompletedSlots(raw: unknown): CompletedSlot[] {
   if (!Array.isArray(raw)) return [];
   const valid: CompletedSlot[] = [];
@@ -219,6 +236,9 @@ function sanitizeAccount(raw: unknown, fallbackNow: Date): AccountConfig | null 
   const rawWeeklyRuntime = isRecord(rawState.weekly) ? rawState.weekly : {};
 
   const bonusResets = sanitizeBonusResets(raw.bonusResets, fallbackNow);
+
+  const shortQuota = sanitizeQuotaSnapshot(rawShortRuntime.quota);
+  const weeklyQuota = sanitizeQuotaSnapshot(rawWeeklyRuntime.quota);
 
   return {
     id: raw.id.trim().slice(0, 64),
@@ -269,11 +289,13 @@ function sanitizeAccount(raw: unknown, fallbackNow: Date): AccountConfig | null 
         todayCompletedSlots: sanitizeCompletedSlots(
           rawShortRuntime.todayCompletedSlots,
         ),
+        ...(shortQuota ? { quota: shortQuota } : {}),
       },
       weekly: {
         startedAt: sanitizeIso(rawWeeklyRuntime.startedAt),
         resetsAt: sanitizeIso(rawWeeklyRuntime.resetsAt),
         hitLimitAt: sanitizeIso(rawWeeklyRuntime.hitLimitAt),
+        ...(weeklyQuota ? { quota: weeklyQuota } : {}),
       },
     },
     workMode:

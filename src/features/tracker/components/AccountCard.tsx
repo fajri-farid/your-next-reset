@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDown, CalendarClock } from "lucide-react";
+import type { CSSProperties } from "react";
+import { ArrowDown, ArrowLeftRight, CalendarClock } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PROVIDER_PRESETS } from "@/features/accounts/presets";
 import type {
@@ -9,16 +10,17 @@ import type {
 } from "@/features/accounts/types";
 import { AccountCardActions } from "@/features/tracker/components/AccountCardActions";
 import { AccountSpecialResetPills } from "@/features/tracker/components/AccountSpecialResetPills";
+import { QuotaChipButton } from "@/features/tracker/components/QuotaChipButton";
 import {
   getActiveAccountBonusResets,
   getApplicableGlobalResets,
-  resolveEffectiveWindowReset,
   type EffectiveResetSource,
 } from "@/features/tracker/engine/effective-reset";
 import {
-  deriveShortWindowStatus,
-  deriveWeeklyWindowStatus,
-} from "@/features/tracker/engine/window-calc";
+  formatQuotaAge,
+  type QuotaTone,
+} from "@/features/tracker/engine/quota-remaining";
+import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import {
   formatClockHHMM,
@@ -33,6 +35,7 @@ interface AccountCardProps {
   now: Date;
   locale: Locale;
   isSelected: boolean;
+  isRelayNextUp?: boolean;
   hasMultipleAccounts: boolean;
   onSelect: () => void;
   onJumpToSchedule: () => void;
@@ -40,12 +43,25 @@ interface AccountCardProps {
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  onUpdateQuota: (scope: "short" | "weekly", remainingPct: number | null) => void;
   onManageBonusResets: () => void;
   onManageGlobalResets: () => void;
   onDownloadedIcs: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
+
+const QUOTA_BAR_COLOR: Record<QuotaTone, string> = {
+  healthy: "var(--nr-ready)",
+  low: "var(--nr-soon)",
+  critical: "var(--nr-limit)",
+};
+
+const QUOTA_PILL_TONE: Record<QuotaTone, string> = {
+  healthy: "border-status-ready/40 bg-status-ready/12 text-status-ready",
+  low: "border-status-soon/45 bg-status-soon/14 text-status-soon",
+  critical: "border-status-limit/45 bg-status-limit/14 text-status-limit",
+};
 
 /**
  * Account telemetry card displaying live short/weekly countdowns, status badge,
@@ -57,6 +73,7 @@ export function AccountCard({
   now,
   locale,
   isSelected,
+  isRelayNextUp = false,
   hasMultipleAccounts,
   onSelect,
   onJumpToSchedule,
@@ -64,6 +81,7 @@ export function AccountCard({
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  onUpdateQuota,
   onManageBonusResets,
   onManageGlobalResets,
   onDownloadedIcs,
@@ -73,32 +91,12 @@ export function AccountCard({
   const dict = getDictionary(locale);
   const tAcc = dict.accountsSection;
   const tSpec = dict.specialResets;
+  const tQ = dict.quota;
 
-  const shortDerived = deriveShortWindowStatus(
-    account.state.short,
-    account.shortRule,
-    now,
-  );
-  const weeklyDerived = deriveWeeklyWindowStatus(
-    account.state.weekly,
-    account.weeklyRule,
-    now,
-  );
-
-  const effectiveShort = resolveEffectiveWindowReset({
-    window: "short",
-    normalResetsAt: shortDerived.resetsAt,
-    account,
-    globalResets,
-    now,
-  });
-  const effectiveWeekly = resolveEffectiveWindowReset({
-    window: "weekly",
-    normalResetsAt: weeklyDerived.resetsAt,
-    account,
-    globalResets,
-    now,
-  });
+  const {
+    status, shortDerived, effectiveShort, shortQuota, weeklyQuota,
+    weeklyBlocked, effectiveUnlockAt, weeklyDerived, effectiveWeekly,
+  } = deriveAccountAvailability(account, globalResets, now);
   const activeBonuses = getActiveAccountBonusResets(account, now);
   const applicableGlobals = getApplicableGlobalResets(account, globalResets, now);
 
@@ -109,12 +107,15 @@ export function AccountCard({
     return "";
   };
 
-  const isReady = shortDerived.status === "READY";
-  const isLimit = shortDerived.status === "HIT_LIMIT";
-  const isSoon = shortDerived.status === "RESET_SOON";
+  const blockedCountdown = weeklyBlocked && effectiveUnlockAt
+    ? formatCountdown(+effectiveUnlockAt - +now)
+    : "—";
+  const isReady = status === "READY";
+  const isLimit = status === "HIT_LIMIT";
+  const isSoon = status === "RESET_SOON";
 
   const providerName = PROVIDER_PRESETS[account.provider].displayName;
-  const hoursLabel = `${Math.round((account.shortRule.durationMinutes / 60) * 10) / 10}h`;
+  const hoursLabel = `${Math.round((account.shortRule.durationMinutes / 60) * 10) / 10}${locale === "id" ? "j" : "h"}`;
 
   const cardHighlight = isSelected
     ? "border-accent ring-2 ring-accent/35"
@@ -139,24 +140,32 @@ export function AccountCard({
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate font-display text-lg font-bold tracking-tight text-ink">
-            {account.label}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="truncate font-display text-lg font-bold tracking-tight text-ink">
+              {account.label}
+            </h3>
+            {isRelayNextUp ? (
+              <span className="inline-flex h-5 items-center gap-1 rounded-full border border-status-ready/45 bg-status-ready/14 px-2 font-mono text-[10px] font-bold whitespace-nowrap text-status-ready">
+                <ArrowLeftRight className="size-2.5 shrink-0" aria-hidden="true" />
+                <span>{dict.relay.nextUpBadge}</span>
+              </span>
+            ) : null}
+          </div>
           <p className="mt-0.5 font-mono text-xs text-ink-muted">
             {providerName} · {hoursLabel}
           </p>
         </div>
 
         <StatusBadge
-          status={shortDerived.status}
-          label={dict.status[shortDerived.status]}
+          status={status}
+          label={dict.status[status]}
         />
       </div>
 
       <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="nr-tabular font-mono text-3xl font-bold tracking-tight text-ink">
-            {isReady
+            {weeklyBlocked ? blockedCountdown : isReady
               ? "READY"
               : formatCountdown(
                   effectiveShort.isEarlierThanNormal
@@ -164,29 +173,61 @@ export function AccountCard({
                     : shortDerived.remainingMs,
                 )}
           </div>
-          {!isReady && effectiveShort.isEarlierThanNormal ? (
-            <span className="inline-flex h-6 items-center rounded-full border border-accent/45 bg-accent/12 px-2.5 font-mono text-[11px] font-semibold whitespace-nowrap text-accent">
-              {getSourceLabel(effectiveShort.source)}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {!weeklyBlocked && !isReady && effectiveShort.isEarlierThanNormal ? (
+              <span className="inline-flex h-6 items-center rounded-full border border-accent/45 bg-accent/12 px-2.5 font-mono text-[11px] font-semibold whitespace-nowrap text-accent">
+                {getSourceLabel(effectiveShort.source)}
+              </span>
+            ) : null}
+            <QuotaChipButton
+              account={account}
+              shortQuota={shortQuota}
+              weeklyQuota={weeklyQuota}
+              locale={locale}
+              onUpdateQuota={onUpdateQuota}
+            />
+          </div>
+        </div>
+        <p className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+          <span>
+            {weeklyBlocked ? tAcc.weeklyLimit : isReady
+              ? tAcc.waitingFirstMessage
+              : effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt
+                ? `${getSourceLabel(effectiveShort.source)}${
+                    effectiveShort.isExpiryDeadline ? ` ${tSpec.expiresPrefix.toLowerCase()}` : ""
+                  } · ${formatClockHHMM(effectiveShort.resetsAt)} (${tSpec.normalPrefix} ${
+                    shortDerived.resetsAt
+                      ? formatClockHHMM(shortDerived.resetsAt)
+                      : "—"
+                  })`
+                : `${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${
+                    shortDerived.resetsAt
+                      ? formatClockHHMM(shortDerived.resetsAt)
+                      : "—"
+                  }`}
+          </span>
+          {shortQuota && !shortQuota.inferredFromHitLimit ? (
+            <span
+              className={`font-mono text-[11px] ${shortQuota.isStale ? "opacity-75" : ""}`}
+            >
+              {tQ.checkedPrefix} {formatQuotaAge(shortQuota.ageMinutes, locale)}
             </span>
           ) : null}
-        </div>
-        <p className="mt-1 text-xs text-ink-muted">
-          {isReady
-            ? tAcc.waitingFirstMessage
-            : effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt
-              ? `${getSourceLabel(effectiveShort.source)}${
-                  effectiveShort.isExpiryDeadline ? ` ${tSpec.expiresPrefix.toLowerCase()}` : ""
-                } · ${formatClockHHMM(effectiveShort.resetsAt)} (${tSpec.normalPrefix} ${
-                  shortDerived.resetsAt
-                    ? formatClockHHMM(shortDerived.resetsAt)
-                    : "—"
-                })`
-              : `${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${
-                  shortDerived.resetsAt
-                    ? formatClockHHMM(shortDerived.resetsAt)
-                    : "—"
-                }`}
         </p>
+
+        {shortQuota ? (
+          <progress
+            className="nr-quota-bar mt-2.5"
+            max={100}
+            value={shortQuota.remainingPct}
+            style={
+              {
+                "--quota-bar-fill": QUOTA_BAR_COLOR[shortQuota.tone],
+              } as CSSProperties
+            }
+            aria-label={`${account.label} ${hoursLabel} ${tQ.progressAriaSuffix}: ${shortQuota.remainingPct}%`}
+          />
+        ) : null}
       </div>
 
       <AccountSpecialResetPills
@@ -201,8 +242,18 @@ export function AccountCard({
       {weeklyDerived.enabled ? (
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="inline-flex flex-wrap items-center gap-1.5 whitespace-nowrap">
               <span>{tAcc.weeklyHorizon}</span>
+              {weeklyQuota ? (
+                <span
+                  title={`${tQ.checkedPrefix} ${formatQuotaAge(weeklyQuota.ageMinutes, locale)}`}
+                  className={`nr-tabular inline-flex h-5 items-center rounded-full border px-2 font-mono text-[10px] font-semibold whitespace-nowrap ${QUOTA_PILL_TONE[weeklyQuota.tone]} ${
+                    weeklyQuota.isStale ? "opacity-80" : ""
+                  }`}
+                >
+                  {weeklyQuota.remainingPct}% {tQ.leftSuffix}
+                </span>
+              ) : null}
               {effectiveWeekly.source !== "normal" && effectiveWeekly.resetsAt ? (
                 <span className="inline-flex h-5 items-center rounded-full border border-accent/40 bg-accent/10 px-2 font-mono text-[10px] font-semibold whitespace-nowrap text-accent">
                   {getSourceLabel(effectiveWeekly.source)}
@@ -243,10 +294,11 @@ export function AccountCard({
         accountId={account.id}
         accountLabel={account.label}
         hasLauncherUrl={Boolean(account.launcherUrl)}
+        weeklyBlocked={weeklyBlocked}
         isReady={isReady}
         isLimit={isLimit}
         resetsAt={
-          effectiveShort.isEarlierThanNormal
+          weeklyBlocked ? effectiveUnlockAt : effectiveShort.isEarlierThanNormal
             ? effectiveShort.resetsAt
             : shortDerived.resetsAt
         }

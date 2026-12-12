@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDefaultAppState } from "@/lib/storage/validator";
 import {
   applyPlatformResetState,
+  applySmartQuotaBundleState,
   clearWeeklyWindowState,
   deleteAccountState,
   markFreshState,
@@ -9,6 +10,7 @@ import {
   quickAddPresetState,
   startShortWindowState,
   updateAccountStrategyState,
+  updateWindowQuotaState,
 } from "../state-transitions";
 
 describe("pure state transitions", () => {
@@ -89,5 +91,104 @@ describe("pure state transitions", () => {
     });
     expect(clearedPool.accounts[0]?.workMode).toBe("parallel");
     expect(clearedPool.accounts[0]?.poolName).toBeNull();
+  });
+
+  it("updates 5h/7d remaining quota, syncs 0% with HIT_LIMIT, and clears quota on Mark Fresh", () => {
+    const now = new Date("2026-12-12T09:00:00Z");
+    const added = quickAddPresetState(createDefaultAppState(now), "claude", now);
+    const accId = added.account.id;
+
+    // Setting 45% on short and 30% on weekly
+    const withShort = updateWindowQuotaState(added.next, accId, "short", 45, {
+      now,
+    });
+    const withBoth = updateWindowQuotaState(withShort, accId, "weekly", 30, {
+      now,
+    });
+    expect(withBoth.accounts[0]?.state.short.quota?.remainingPct).toBe(45);
+    expect(withBoth.accounts[0]?.state.weekly.quota?.remainingPct).toBe(30);
+
+    // Setting 0% on short automatically marks HIT_LIMIT and initializes reset window
+    const hitZero = updateWindowQuotaState(withBoth, accId, "short", 0, { now });
+    expect(hitZero.accounts[0]?.state.short.quota?.remainingPct).toBe(0);
+    expect(hitZero.accounts[0]?.state.short.hitLimitAt).toBe(now.toISOString());
+    expect(hitZero.accounts[0]?.state.short.resetsAt).toBeTruthy();
+
+    // Raising back to 25% clears HIT_LIMIT cleanly
+    const raised = updateWindowQuotaState(hitZero, accId, "short", 25, { now });
+    expect(raised.accounts[0]?.state.short.hitLimitAt).toBeNull();
+    expect(raised.accounts[0]?.state.short.quota?.remainingPct).toBe(25);
+
+    // Mark Fresh clears short quota while preserving weekly quota
+    const fresh = markFreshState(raised, accId);
+    expect(fresh.accounts[0]?.state.short.quota).toBeUndefined();
+    expect(fresh.accounts[0]?.state.weekly.quota?.remainingPct).toBe(30);
+
+    // Clear weekly removes weekly quota too
+    const weeklyCleared = clearWeeklyWindowState(fresh, accId);
+    expect(weeklyCleared.accounts[0]?.state.weekly.quota).toBeUndefined();
+  });
+
+  it("applies dual-window Smart Paste quota bundles atomically", () => {
+    const now = new Date("2026-12-12T10:00:00Z");
+    const added = quickAddPresetState(createDefaultAppState(now), "claude", now);
+    const accId = added.account.id;
+
+    const next = applySmartQuotaBundleState(
+      added.next,
+      accId,
+      {
+        short: {
+          resetsAt: new Date("2026-12-12T12:15:00Z"),
+          remainingPct: 36,
+          convertedFromUsedPct: 64,
+          suggestHitLimit: false,
+        },
+        weekly: {
+          resetsAt: new Date("2026-12-17T10:00:00Z"),
+          remainingPct: 22,
+          convertedFromUsedPct: 78,
+          suggestHitLimit: false,
+        },
+      },
+      { now },
+    );
+
+    const acc = next.accounts[0];
+    expect(acc?.state.short.resetsAt).toBe("2026-12-12T12:15:00.000Z");
+    expect(acc?.state.short.quota?.remainingPct).toBe(36);
+    expect(acc?.state.weekly.resetsAt).toBe("2026-12-17T10:00:00.000Z");
+    expect(acc?.state.weekly.quota?.remainingPct).toBe(22);
+  });
+
+  it("preserves standalone 7d quota on first short start and clears stale 0% when un-limiting via platform reset", () => {
+    const now = new Date("2026-12-12T10:00:00Z");
+    const added = quickAddPresetState(createDefaultAppState(now), "claude", now);
+    const accId = added.account.id;
+
+    const withStandaloneWeekly = updateWindowQuotaState(
+      added.next,
+      accId,
+      "weekly",
+      40,
+      { now },
+    );
+    const started = startShortWindowState(withStandaloneWeekly, accId, now, {
+      now,
+    });
+    expect(started.next.accounts[0]?.state.weekly.quota?.remainingPct).toBe(40);
+
+    // Hit limit sets 0%, then pasting a fresh non-limit reset clears the stale 0%.
+    const limited = markHitLimitState(started.next, accId, now);
+    expect(limited.accounts[0]?.state.short.quota?.remainingPct).toBe(0);
+
+    const refreshedReset = applyPlatformResetState(
+      limited,
+      accId,
+      new Date("2026-12-12T14:00:00Z"),
+      { scope: "short", markHitLimit: false, now },
+    );
+    expect(refreshedReset.accounts[0]?.state.short.hitLimitAt).toBeNull();
+    expect(refreshedReset.accounts[0]?.state.short.quota).toBeUndefined();
   });
 });

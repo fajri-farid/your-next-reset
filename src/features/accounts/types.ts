@@ -81,18 +81,33 @@ export interface CompletedSlot {
   hitLimitAt?: string | null;
 }
 
+/**
+ * Manual remaining-quota snapshot reported by the user for a short or weekly window.
+ * Stored as remaining percentage (`100` = full, `0` = exhausted) alongside its check-in time.
+ */
+export interface QuotaRemainingSnapshot {
+  /** Remaining quota percentage in `[0, 100]` (`100` = full, `0` = exhausted). */
+  remainingPct: number;
+  /** ISO-8601 timestamp when the user last recorded this percentage. */
+  updatedAt: string;
+}
+
 export interface ShortWindowRuntime {
   startedAt: string | null;
   resetsAt: string | null;
   hitLimitAt: string | null;
   plannedStartAt: string | null;
   todayCompletedSlots: CompletedSlot[];
+  /** Optional user-reported remaining percentage for the active short window. */
+  quota?: QuotaRemainingSnapshot;
 }
 
 export interface WeeklyWindowRuntime {
   startedAt: string | null;
   resetsAt: string | null;
   hitLimitAt: string | null;
+  /** Optional user-reported remaining percentage for the active 7-day window. */
+  quota?: QuotaRemainingSnapshot;
 }
 
 export interface AccountWindowState {

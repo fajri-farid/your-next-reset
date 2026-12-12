@@ -201,6 +201,16 @@ html:has([data-pocket-header]) {
   font-variant-numeric: tabular-nums;
 }
 
+/* Auto-growing Smart Paste textarea (progressive enhancement via field-sizing: content) */
+textarea.nr-auto-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 2.75lh;
+  max-block-size: 6lh;
+  resize: none;
+}
+
 /* Native <progress> bar for Pocket live window elapsed telemetry */
 progress.nr-pocket-progress {
   appearance: none;
@@ -236,6 +246,106 @@ progress.nr-pocket-progress::-moz-progress-bar {
 
   progress.nr-pocket-progress::-moz-progress-bar {
     transition: none;
+  }
+}
+
+/* Native <progress> bar for remaining quota percentage (`% left`) */
+progress.nr-quota-bar {
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  block-size: 0.25rem;
+  border: 0 solid;
+  border-radius: 1e5px;
+  overflow: clip;
+  background: var(--quota-bar-track, var(--nr-border));
+}
+
+progress.nr-quota-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.nr-quota-bar::-webkit-progress-value {
+  background: var(--quota-bar-fill, var(--nr-ready));
+  border-radius: 1e5px;
+  transition: inline-size 240ms ease-out;
+}
+
+progress.nr-quota-bar::-moz-progress-bar {
+  background: var(--quota-bar-fill, var(--nr-ready));
+  border-radius: 1e5px;
+  transition: inline-size 240ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.nr-quota-bar::-webkit-progress-value {
+    transition: none;
+  }
+
+  progress.nr-quota-bar::-moz-progress-bar {
+    transition: none;
+  }
+}
+
+/* Top-layer anchored quota editor popover (Popover API + CSS Anchor Positioning fallback) */
+.nr-quota-popover[popover] {
+  padding: 0;
+  width: min(calc(100vw - 1.5rem), 17.5rem);
+  border: 1px solid var(--nr-border);
+  border-radius: var(--nr-radius-card);
+  background-color: var(--nr-surface);
+  color: var(--nr-ink);
+  box-shadow: var(--nr-shadow-popover);
+  overflow: visible;
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+.nr-quota-popover[popover]:is(:popover-open, .\:popover-open) {
+  opacity: 1;
+}
+
+@starting-style {
+  .nr-quota-popover[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .nr-quota-popover[popover]:not(.\:popover-open) {
+    display: none;
+  }
+
+  .nr-quota-popover[popover].\:popover-open {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    z-index: 50;
+  }
+}
+
+@supports (position-area: block-end) {
+  .nr-quota-popover[popover] {
+    inset: auto;
+    margin-block: 0.375rem;
+    margin-inline: 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .nr-quota-popover[popover]::backdrop {
+    background-color: rgba(9, 11, 15, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nr-quota-popover[popover] {
+    transition-duration: 60ms;
   }
 }
 

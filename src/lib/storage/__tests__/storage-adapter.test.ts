@@ -119,4 +119,63 @@ describe("StorageAdapter & validator", () => {
     expect(result.state.accounts[1].workMode).toBe("relay");
     expect(result.state.accounts[1].poolName).toBeNull();
   });
+
+  it("sanitizes and clamps optional short and weekly remaining quota snapshots", () => {
+    const raw = JSON.stringify({
+      schemaVersion: 1,
+      selectedAccountId: "a1",
+      preferences: {
+        locale: "en",
+        sleepTime: "23:00",
+        wakeTime: "06:00",
+        sessionBufferMinutes: 0,
+        autoSyncWeeklyOnShortStart: true,
+      },
+      accounts: [
+        {
+          id: "a1",
+          provider: "claude",
+          label: "Claude A",
+          shortRule: { durationMinutes: 300, triggerMode: "triggered", rounding: "floor-hour" },
+          weeklyRule: { enabled: true, durationDays: 7, triggerMode: "triggered" },
+          state: {
+            short: {
+              quota: { remainingPct: 140, updatedAt: "2026-12-12T08:00:00.000Z" },
+            },
+            weekly: {
+              quota: { remainingPct: 24.6, updatedAt: "2026-12-12T08:00:00.000Z" },
+            },
+          },
+          createdAt: "2026-12-12T00:00:00.000Z",
+        },
+        {
+          id: "a2",
+          provider: "chatgpt",
+          label: "ChatGPT B",
+          shortRule: { durationMinutes: 300, triggerMode: "triggered", rounding: "exact" },
+          weeklyRule: { enabled: true, durationDays: 7, triggerMode: "triggered" },
+          state: {
+            short: {
+              quota: { remainingPct: "bad", updatedAt: "not-a-date" },
+            },
+            weekly: {},
+          },
+          createdAt: "2026-12-12T00:00:00.000Z",
+        },
+      ],
+    });
+
+    const result = validateAndNormalizeState(raw);
+    expect(result.recoveredFromCorruption).toBe(false);
+    expect(result.state.accounts[0].state.short.quota).toEqual({
+      remainingPct: 100,
+      updatedAt: "2026-12-12T08:00:00.000Z",
+    });
+    expect(result.state.accounts[0].state.weekly.quota).toEqual({
+      remainingPct: 25,
+      updatedAt: "2026-12-12T08:00:00.000Z",
+    });
+    expect(result.state.accounts[1].state.short.quota).toBeUndefined();
+    expect(result.state.accounts[1].state.weekly.quota).toBeUndefined();
+  });
 });

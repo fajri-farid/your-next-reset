@@ -1,4 +1,5 @@
 import type { AccountConfig, AppStateV1 } from "@/features/accounts/types";
+import { clampRemainingPct } from "@/features/tracker/engine/quota-remaining";
 import {
   computeResetTime,
   computeWeeklyResetTime,
@@ -31,11 +32,20 @@ function maybeSyncWeeklyWindow(
     return { weekly: account.state.weekly, weeklySynced: false };
   }
 
+  // Preserve standalone 7d `% left` if no prior weekly cycle had expired; clear if an old cycle ended.
+  const preservedQuota =
+    account.state.weekly.resetsAt === null ||
+    (account.state.weekly.quota &&
+      Date.parse(account.state.weekly.quota.updatedAt) >= Date.parse(account.state.weekly.resetsAt))
+      ? account.state.weekly.quota
+      : undefined;
+
   return {
     weekly: {
       startedAt: anchorStart.toISOString(),
       resetsAt: computeWeeklyResetTime(anchorStart, account.weeklyRule).toISOString(),
-      hitLimitAt: null,
+      hitLimitAt: preservedQuota?.remainingPct === 0 ? preservedQuota.updatedAt : null,
+      ...(preservedQuota ? { quota: preservedQuota } : {}),
     },
     weeklySynced: true,
   };
@@ -49,7 +59,12 @@ export function startShortWindowState(
   prev: AppStateV1,
   accountId: string,
   startedAt: Date,
-  options: { syncWeekly?: boolean; markHitLimit?: boolean; now?: Date } = {},
+  options: {
+    syncWeekly?: boolean;
+    markHitLimit?: boolean;
+    remainingPct?: number | null;
+    now?: Date;
+  } = {},
 ): { next: AppStateV1; result: StartWindowResult | null } {
   const now = options.now ?? new Date();
   let result: StartWindowResult | null = null;
@@ -109,15 +124,28 @@ export function startShortWindowState(
 
     result = { resetsAt, weeklySynced };
 
+    const effectiveHitLimit = Boolean(
+      options.markHitLimit || options.remainingPct === 0,
+    );
+    const nextShortQuota = effectiveHitLimit
+      ? { remainingPct: 0, updatedAt: now.toISOString() }
+      : typeof options.remainingPct === "number"
+        ? {
+            remainingPct: clampRemainingPct(options.remainingPct),
+            updatedAt: now.toISOString(),
+          }
+        : undefined;
+
     return {
       ...acc,
       state: {
         short: {
           startedAt: startedAt.toISOString(),
           resetsAt: resetsAt.toISOString(),
-          hitLimitAt: options.markHitLimit ? now.toISOString() : null,
+          hitLimitAt: effectiveHitLimit ? now.toISOString() : null,
           plannedStartAt,
           todayCompletedSlots: completedSlots.slice(-8),
+          ...(nextShortQuota ? { quota: nextShortQuota } : {}),
         },
         weekly,
       },
@@ -139,11 +167,13 @@ export function applyPlatformResetState(
     scope?: "short" | "weekly";
     markHitLimit?: boolean;
     syncWeekly?: boolean;
+    remainingPct?: number | null;
     now?: Date;
   } = {},
 ): AppStateV1 {
   const now = options.now ?? new Date();
   const scope = options.scope ?? "short";
+  const nowIso = now.toISOString();
 
   return {
     ...prev,
@@ -155,6 +185,28 @@ export function applyPlatformResetState(
         const started = new Date(
           resetsAt.getTime() - acc.weeklyRule.durationDays * 86400 * 1000,
         );
+        const effectiveWeeklyLimit = Boolean(
+          options.markHitLimit || options.remainingPct === 0,
+        );
+        const prevWeeklyExpired =
+          acc.state.weekly.resetsAt !== null &&
+          new Date(acc.state.weekly.resetsAt).getTime() <= now.getTime();
+        const preservedWeeklyQuota =
+          !prevWeeklyExpired &&
+          acc.state.weekly.quota &&
+          acc.state.weekly.quota.remainingPct > 0
+            ? acc.state.weekly.quota
+            : undefined;
+        const nextWeeklyQuota = effectiveWeeklyLimit
+          ? { remainingPct: 0, updatedAt: nowIso }
+          : typeof options.remainingPct === "number"
+            ? {
+                remainingPct: clampRemainingPct(options.remainingPct),
+                updatedAt: nowIso,
+              }
+            : options.remainingPct === null
+              ? undefined
+              : preservedWeeklyQuota;
         return {
           ...acc,
           state: {
@@ -162,7 +214,8 @@ export function applyPlatformResetState(
             weekly: {
               startedAt: started.toISOString(),
               resetsAt: resetsAt.toISOString(),
-              hitLimitAt: options.markHitLimit ? now.toISOString() : null,
+              hitLimitAt: effectiveWeeklyLimit ? nowIso : null,
+              ...(nextWeeklyQuota ? { quota: nextWeeklyQuota } : {}),
             },
           },
         };
@@ -179,21 +232,44 @@ export function applyPlatformResetState(
         shouldSyncWeekly,
         now,
       );
+      const effectiveShortLimit = Boolean(
+        options.markHitLimit || options.remainingPct === 0,
+      );
+      const prevShortExpired =
+        acc.state.short.resetsAt !== null &&
+        new Date(acc.state.short.resetsAt).getTime() <= now.getTime();
+      const preservedShortQuota =
+        !prevShortExpired &&
+        acc.state.short.quota &&
+        acc.state.short.quota.remainingPct > 0
+          ? acc.state.short.quota
+          : undefined;
+      const nextShortQuota = effectiveShortLimit
+        ? { remainingPct: 0, updatedAt: nowIso }
+        : typeof options.remainingPct === "number"
+          ? {
+              remainingPct: clampRemainingPct(options.remainingPct),
+              updatedAt: nowIso,
+            }
+          : options.remainingPct === null
+            ? undefined
+            : preservedShortQuota;
 
       return {
         ...acc,
         state: {
           short: {
-            ...acc.state.short,
             startedAt: inferredStart.toISOString(),
             resetsAt: resetsAt.toISOString(),
-            hitLimitAt: options.markHitLimit ? now.toISOString() : null,
+            hitLimitAt: effectiveShortLimit ? nowIso : null,
             plannedStartAt:
               acc.state.short.todayCompletedSlots.length > 0
                 ? acc.state.short.todayCompletedSlots[
                     acc.state.short.todayCompletedSlots.length - 1
                   ].endedAt
                 : null,
+            todayCompletedSlots: acc.state.short.todayCompletedSlots,
+            ...(nextShortQuota ? { quota: nextShortQuota } : {}),
           },
           weekly,
         },
@@ -208,22 +284,23 @@ export function markHitLimitState(
   accountId: string,
   now: Date = new Date(),
 ): AppStateV1 {
+  const nowIso = now.toISOString();
   return {
     ...prev,
     accounts: prev.accounts.map((acc) => {
       if (acc.id !== accountId) return acc;
-      const resetsAt =
-        acc.state.short.resetsAt ??
-        computeResetTime(now, acc.shortRule).toISOString();
+      const current = deriveShortWindowStatus(acc.state.short, acc.shortRule, now);
+      const resetsAt = (current.resetsAt ?? computeResetTime(now, acc.shortRule)).toISOString();
       return {
         ...acc,
         state: {
           ...acc.state,
           short: {
             ...acc.state.short,
-            startedAt: acc.state.short.startedAt ?? now.toISOString(),
+            startedAt: current.startedAt?.toISOString() ?? nowIso,
             resetsAt,
-            hitLimitAt: now.toISOString(),
+            hitLimitAt: nowIso,
+            quota: { remainingPct: 0, updatedAt: nowIso },
           },
         },
       };
@@ -242,10 +319,11 @@ export function markFreshState(prev: AppStateV1, accountId: string): AppStateV1 
         state: {
           ...acc.state,
           short: {
-            ...acc.state.short,
             startedAt: null,
             resetsAt: null,
             hitLimitAt: null,
+            plannedStartAt: acc.state.short.plannedStartAt,
+            todayCompletedSlots: acc.state.short.todayCompletedSlots,
           },
         },
       };

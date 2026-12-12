@@ -17,6 +17,10 @@ export {
   type GlobalResetDraftInput,
 } from "./bonus-reset-transitions";
 export {
+  applySmartQuotaBundleState,
+  updateWindowQuotaState,
+} from "./quota-transitions";
+export {
   applyPlatformResetState,
   clearWeeklyWindowState,
   markFreshState,

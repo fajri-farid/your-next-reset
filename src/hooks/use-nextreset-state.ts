@@ -8,6 +8,7 @@ import type {
   ProviderId,
   UserPreferences,
 } from "@/features/accounts/types";
+import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
 import {
   LocalStorageAdapter,
   STORAGE_KEY_V1,
@@ -18,6 +19,7 @@ import {
   addAccountState,
   addGlobalResetState,
   applyPlatformResetState,
+  applySmartQuotaBundleState,
   clearWeeklyWindowState,
   deleteAccountBonusResetState,
   deleteAccountState,
@@ -30,6 +32,7 @@ import {
   updateAccountState,
   updateAccountStrategyState,
   updatePreferencesState,
+  updateWindowQuotaState,
   type AccountBonusResetDraftInput,
   type AccountDraftInput,
   type GlobalResetDraftInput,
@@ -169,7 +172,11 @@ export function useNextResetState() {
     (
       accountId: string,
       startedAt: Date = new Date(),
-      options: { syncWeekly?: boolean; markHitLimit?: boolean } = {},
+      options: {
+        syncWeekly?: boolean;
+        markHitLimit?: boolean;
+        remainingPct?: number | null;
+      } = {},
     ): StartWindowResult | null => {
       const { next, result } = startShortWindowState(
         stateRef.current,
@@ -191,10 +198,44 @@ export function useNextResetState() {
         scope?: "short" | "weekly";
         markHitLimit?: boolean;
         syncWeekly?: boolean;
+        remainingPct?: number | null;
       } = {},
     ) => {
       persistNext(
         applyPlatformResetState(stateRef.current, accountId, resetsAt, options),
+      );
+    },
+    [persistNext],
+  );
+
+  const updateWindowQuota = useCallback(
+    (
+      accountId: string,
+      scope: "short" | "weekly",
+      remainingPct: number | null,
+      options?: { clearHitLimit?: boolean },
+    ) => {
+      persistNext(
+        updateWindowQuotaState(
+          stateRef.current,
+          accountId,
+          scope,
+          remainingPct,
+          options,
+        ),
+      );
+    },
+    [persistNext],
+  );
+
+  const applySmartQuotaBundle = useCallback(
+    (
+      accountId: string,
+      bundle: ParsedSmartQuotaPaste,
+      options: { forceHitLimit?: boolean; syncWeekly?: boolean } = {},
+    ) => {
+      persistNext(
+        applySmartQuotaBundleState(stateRef.current, accountId, bundle, options),
       );
     },
     [persistNext],
@@ -313,6 +354,8 @@ export function useNextResetState() {
     selectAccount,
     startShortWindow,
     applyPlatformReset,
+    updateWindowQuota,
+    applySmartQuotaBundle,
     markHitLimit,
     markFresh,
     clearWeeklyWindow,

@@ -1,7 +1,13 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { Flame, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Flame,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+} from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PROVIDER_PRESETS } from "@/features/accounts/presets";
 import type {
@@ -9,14 +15,15 @@ import type {
   DerivedWindowStatus,
   GlobalResetEvent,
 } from "@/features/accounts/types";
+import { QuotaChipButton } from "@/features/tracker/components/QuotaChipButton";
 import {
   getActiveAccountBonusResets,
-  resolveEffectiveWindowReset,
 } from "@/features/tracker/engine/effective-reset";
 import {
-  deriveShortWindowStatus,
-  deriveWeeklyWindowStatus,
-} from "@/features/tracker/engine/window-calc";
+  formatQuotaAge,
+  type QuotaTone,
+} from "@/features/tracker/engine/quota-remaining";
+import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import {
   formatClockHHMM,
@@ -29,11 +36,25 @@ interface PocketAccountCardProps {
   globalResets: readonly GlobalResetEvent[] | undefined;
   now: Date;
   locale: Locale;
+  isRelayNextUp?: boolean;
   onOpenAndStart: () => void;
   onHitLimit: () => void;
   onMarkFresh: () => void;
   onSetTime: () => void;
+  onUpdateQuota: (scope: "short" | "weekly", remainingPct: number | null) => void;
 }
+
+const QUOTA_BAR_COLOR: Record<QuotaTone, string> = {
+  healthy: "var(--nr-ready)",
+  low: "var(--nr-soon)",
+  critical: "var(--nr-limit)",
+};
+
+const QUOTA_PILL_TONE: Record<QuotaTone, string> = {
+  healthy: "border-status-ready/40 bg-status-ready/12 text-status-ready",
+  low: "border-status-soon/45 bg-status-soon/14 text-status-soon",
+  critical: "border-status-limit/45 bg-status-limit/14 text-status-limit",
+};
 
 const STATUS_STRIPE: Record<DerivedWindowStatus, string> = {
   READY: "bg-status-ready",
@@ -58,31 +79,22 @@ export function PocketAccountCard({
   globalResets,
   now,
   locale,
+  isRelayNextUp = false,
   onOpenAndStart,
   onHitLimit,
   onMarkFresh,
   onSetTime,
+  onUpdateQuota,
 }: PocketAccountCardProps) {
   const dict = getDictionary(locale);
   const tAcc = dict.accountsSection;
   const tSpec = dict.specialResets;
+  const tQ = dict.quota;
 
-  const shortDerived = deriveShortWindowStatus(
-    account.state.short,
-    account.shortRule,
-    now,
-  );
-  const effectiveShort = resolveEffectiveWindowReset({
-    window: "short",
-    normalResetsAt: shortDerived.resetsAt,
-    account,
-    globalResets,
-    now,
-  });
-  const weeklyDerived = account.weeklyRule.enabled
-    ? deriveWeeklyWindowStatus(account.state.weekly, account.weeklyRule, now)
-    : null;
-
+  const {
+    status, shortDerived, effectiveShort, shortQuota, weeklyQuota,
+    weeklyBlocked, effectiveUnlockAt, weeklyDerived,
+  } = deriveAccountAvailability(account, globalResets, now);
   const activeBonuses = getActiveAccountBonusResets(account, now);
   const activeBonusCount = activeBonuses.length;
   const allActiveBanked =
@@ -102,11 +114,14 @@ export function PocketAccountCard({
         ? tSpec.sourceBanked
         : tSpec.sourceVoucher;
 
-  const isReady = shortDerived.status === "READY";
-  const isLimit = shortDerived.status === "HIT_LIMIT";
-  const isSoon = shortDerived.status === "RESET_SOON";
+  const blockedCountdown = weeklyBlocked && effectiveUnlockAt
+    ? formatCountdown(+effectiveUnlockAt - +now)
+    : "—";
+  const isReady = status === "READY";
+  const isLimit = status === "HIT_LIMIT";
+  const isSoon = status === "RESET_SOON";
   const providerName = PROVIDER_PRESETS[account.provider].displayName;
-  const hoursLabel = `${Math.round((account.shortRule.durationMinutes / 60) * 10) / 10}h`;
+  const hoursLabel = `${Math.round((account.shortRule.durationMinutes / 60) * 10) / 10}${locale === "id" ? "j" : "h"}`;
 
   const displayRemainingMs = effectiveShort.isEarlierThanNormal
     ? effectiveShort.remainingMs
@@ -128,7 +143,7 @@ export function PocketAccountCard({
       : "border-border";
 
   const progressStyle = {
-    "--pocket-progress-fill": STATUS_PROGRESS_COLOR[shortDerived.status],
+    "--pocket-progress-fill": STATUS_PROGRESS_COLOR[status],
   } as CSSProperties;
 
   return (
@@ -136,15 +151,23 @@ export function PocketAccountCard({
       className={`nr-card relative flex flex-col gap-3 overflow-hidden py-3.5 pl-4 pr-3.5 ${cardBorderTone}`}
     >
       <span
-        className={`absolute inset-y-0 left-0 w-1 ${STATUS_STRIPE[shortDerived.status]}`}
+        className={`absolute inset-y-0 left-0 w-1 ${STATUS_STRIPE[status]}`}
         aria-hidden="true"
       />
 
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0">
-          <h2 className="font-display text-base font-bold leading-snug text-balance break-words text-ink">
-            {account.label}
-          </h2>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h2 className="font-display text-base font-bold leading-snug text-balance break-words text-ink">
+              {account.label}
+            </h2>
+            {isRelayNextUp ? (
+              <span className="inline-flex h-5 items-center gap-1 rounded-full border border-status-ready/45 bg-status-ready/14 px-2 font-mono text-[10px] font-bold whitespace-nowrap text-status-ready">
+                <ArrowLeftRight className="size-2.5 shrink-0" aria-hidden="true" />
+                <span>{dict.relay.nextUpBadge}</span>
+              </span>
+            ) : null}
+          </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ink-muted">
             <span>
               {providerName} · {hoursLabel}
@@ -159,58 +182,97 @@ export function PocketAccountCard({
 
         <div className="shrink-0 pt-0.5">
           <StatusBadge
-            status={shortDerived.status}
-            label={dict.status[shortDerived.status]}
+            status={status}
+            label={dict.status[status]}
           />
         </div>
       </div>
 
       <div className="rounded-xl border border-border/80 bg-surface-muted/75 px-3.5 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <p className="nr-tabular font-mono text-3xl font-bold leading-none tracking-tight text-ink">
-            {isReady ? dict.status.READY : formatCountdown(displayRemainingMs)}
+            {weeklyBlocked ? blockedCountdown : isReady ? dict.status.READY : formatCountdown(displayRemainingMs)}
           </p>
 
-          {!isReady && effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt ? (
-            <p className="font-mono text-xs font-semibold text-status-soon">
+          <QuotaChipButton
+            account={account}
+            shortQuota={shortQuota}
+            weeklyQuota={weeklyQuota}
+            locale={locale}
+            compact
+            onUpdateQuota={onUpdateQuota}
+          />
+        </div>
+
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted">
+          {weeklyBlocked ? <span>{tAcc.weeklyLimit}</span> : !isReady && effectiveShort.isEarlierThanNormal && effectiveShort.resetsAt ? (
+            <span className="font-semibold text-status-soon">
               {effectiveSourceLabel} {formatClockHHMM(effectiveShort.resetsAt)}
-            </p>
+            </span>
           ) : !isReady && shortDerived.resetsAt ? (
-            <p className="font-mono text-xs text-ink-muted">
+            <span>
               {isLimit ? tAcc.unlocksAt : tAcc.resetsAt}{" "}
               <strong className="font-semibold text-ink">
                 {formatClockHHMM(shortDerived.resetsAt)}
               </strong>
-            </p>
+            </span>
+          ) : (
+            <span className="font-sans leading-snug text-pretty">
+              {tAcc.waitingFirstMessage}
+            </span>
+          )}
+          {shortQuota && !shortQuota.inferredFromHitLimit ? (
+            <span className={`text-[10px] ${shortQuota.isStale ? "opacity-75" : ""}`}>
+              {formatQuotaAge(shortQuota.ageMinutes, locale)}
+            </span>
           ) : null}
         </div>
 
-        {isReady ? (
-          <p className="mt-2 text-xs leading-snug text-pretty text-ink-muted">
-            {tAcc.waitingFirstMessage}
-          </p>
-        ) : (
+        {shortQuota ? (
           <progress
-            className="nr-pocket-progress mt-3"
+            className="nr-quota-bar mt-2.5"
+            max={100}
+            value={shortQuota.remainingPct}
+            style={
+              {
+                "--quota-bar-fill": QUOTA_BAR_COLOR[shortQuota.tone],
+              } as CSSProperties
+            }
+            aria-label={`${account.label} ${hoursLabel} ${tQ.progressAriaSuffix}: ${shortQuota.remainingPct}%`}
+          />
+        ) : !isReady ? (
+          <progress
+            className="nr-pocket-progress mt-2.5"
             max={100}
             value={elapsedPercent}
             style={progressStyle}
             aria-label={`${account.label} ${dict.pocket.progressAriaSuffix}`}
           />
-        )}
+        ) : null}
 
-        {weeklyDerived?.resetsAt ? (
-          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/65 pt-2 font-mono text-[11px] text-ink-muted">
-            <span>{tAcc.weeklyHorizon}</span>
-            <span className="font-semibold text-ink">
-              {formatWeekdayClock(weeklyDerived.resetsAt, locale)}
+        {weeklyDerived?.resetsAt || weeklyQuota ? (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/65 pt-2 font-mono text-[11px] text-ink-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span>{tAcc.weeklyHorizon}</span>
+              {weeklyQuota ? (
+                <span
+                  className={`nr-tabular inline-flex h-4 items-center rounded-full border px-1.5 font-mono text-[10px] font-semibold whitespace-nowrap ${QUOTA_PILL_TONE[weeklyQuota.tone]}`}
+                >
+                  {weeklyQuota.remainingPct}% {tQ.leftSuffix}
+                </span>
+              ) : null}
             </span>
+            {weeklyDerived?.resetsAt ? (
+              <span className="font-semibold text-ink">
+                {formatWeekdayClock(weeklyDerived.resetsAt, locale)}
+              </span>
+            ) : null}
           </div>
         ) : null}
       </div>
 
       <div className="flex items-center gap-2">
-        {isReady ? (
+        {weeklyBlocked ? null : isReady ? (
           <button
             type="button"
             onClick={onOpenAndStart}

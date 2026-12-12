@@ -4,6 +4,23 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-13
+
+Record how much AI quota each account has left and see which account you can use next.
+
+### Added
+
+- Use the **% left** chip on an account card or in **Pocket** to record the short session and 7-day quota separately.
+- In **Set Time**, paste usage percentages and reset times together. The preview converts percentages used into percentages left before you save.
+- When an account runs low or hits a limit, Relay can suggest another account. If all accounts are on cooldown, it shows the earliest known unlock time.
+
+### Improved
+
+- When both limits are exhausted, an account stays locked until both recover. **Today's Schedule** uses the weekly limit when planning the next session.
+- After a reset, old quota values disappear and you can record a fresh percentage. A weekly limit with no reset time stays marked as locked.
+
+[Compare v0.4.0 and v0.5.0](https://github.com/fajri-farid/your-next-reset/compare/v0.4.0...v0.5.0)
+
 ## [0.4.0] - 2026-12-12
 
 Pantau sisa kuota AI kamu lebih cepat lewat mode **Pocket** (`/pocket`) — tampilan ringkas ramah HP dan jendela mini desktop untuk aksi paling penting dalam satu ketukan.
