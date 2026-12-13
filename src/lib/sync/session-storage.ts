@@ -67,6 +67,16 @@ export function loadSyncSession(): SyncSession | null {
         typeof record.lastSyncedStateUpdatedAt === "string"
           ? record.lastSyncedStateUpdatedAt
           : null,
+      lastSyncedFingerprint:
+        typeof record.lastSyncedFingerprint === "string" &&
+        record.lastSyncedFingerprint.length > 0
+          ? record.lastSyncedFingerprint
+          : null,
+      lastSyncedCloudIv:
+        typeof record.lastSyncedCloudIv === "string" &&
+        record.lastSyncedCloudIv.length > 0
+          ? record.lastSyncedCloudIv
+          : null,
       lastCloudUpdatedAtMs:
         typeof record.lastCloudUpdatedAtMs === "number" &&
         Number.isFinite(record.lastCloudUpdatedAtMs)
@@ -95,6 +105,8 @@ export function saveSyncSession(
   credentials: SyncCredentials,
   checkpoint?: {
     lastSyncedStateUpdatedAt?: string | null;
+    lastSyncedFingerprint?: string | null;
+    lastSyncedCloudIv?: string | null;
     lastCloudUpdatedAtMs?: number | null;
     lastPushedAtMs?: number | null;
     lastSyncedAtMs?: number | null;
@@ -106,6 +118,8 @@ export function saveSyncSession(
     deviceId: getOrCreateDeviceId(),
     pairedAt: new Date().toISOString(),
     lastSyncedStateUpdatedAt: checkpoint?.lastSyncedStateUpdatedAt ?? null,
+    lastSyncedFingerprint: checkpoint?.lastSyncedFingerprint ?? null,
+    lastSyncedCloudIv: checkpoint?.lastSyncedCloudIv ?? null,
     lastCloudUpdatedAtMs: checkpoint?.lastCloudUpdatedAtMs ?? null,
     lastPushedAtMs: checkpoint?.lastPushedAtMs ?? null,
     lastSyncedAtMs: checkpoint?.lastSyncedAtMs ?? null,
@@ -125,14 +139,16 @@ export function saveSyncSession(
 }
 
 /**
- * Updates the persisted sync checkpoint (`lastSyncedStateUpdatedAt`, `lastCloudUpdatedAtMs`,
- * `lastPushedAtMs`, and `lastSyncedAtMs`) so reloads preserve real transfer history and
- * accurately detect unpushed offline edits.
+ * Updates the persisted sync checkpoint (`lastSyncedStateUpdatedAt`, `lastSyncedFingerprint`,
+ * `lastSyncedCloudIv`, `lastCloudUpdatedAtMs`, `lastPushedAtMs`, and `lastSyncedAtMs`) so
+ * reloads and sibling tabs preserve transfer history and detect unpushed edits accurately.
  */
 export function updateSyncSessionCheckpoint(
   session: SyncSession,
   patch: {
     lastSyncedStateUpdatedAt: string;
+    lastSyncedFingerprint?: string | null;
+    lastSyncedCloudIv?: string | null;
     lastCloudUpdatedAtMs: number;
     lastPushedAtMs?: number | null;
     lastSyncedAtMs?: number | null;
@@ -141,6 +157,14 @@ export function updateSyncSessionCheckpoint(
   const updated: SyncSession = {
     ...session,
     lastSyncedStateUpdatedAt: patch.lastSyncedStateUpdatedAt,
+    lastSyncedFingerprint:
+      patch.lastSyncedFingerprint !== undefined
+        ? patch.lastSyncedFingerprint
+        : session.lastSyncedFingerprint ?? null,
+    lastSyncedCloudIv:
+      patch.lastSyncedCloudIv !== undefined
+        ? patch.lastSyncedCloudIv
+        : session.lastSyncedCloudIv ?? null,
     lastCloudUpdatedAtMs: patch.lastCloudUpdatedAtMs,
     lastPushedAtMs:
       patch.lastPushedAtMs !== undefined

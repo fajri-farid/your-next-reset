@@ -6,7 +6,6 @@ import { generateSyncCredentials } from "@/lib/sync/crypto";
 import { isFirebaseSyncConfigured } from "@/lib/sync/firebase-client";
 import {
   fetchEncryptedRoom,
-  subscribeToEncryptedRoom,
   writeEncryptedRoom,
 } from "@/lib/sync/firestore-room";
 import {
@@ -15,9 +14,13 @@ import {
   readPairingFromWindowHash,
 } from "@/lib/sync/pairing-link";
 import {
+  areSyncedStatesEqual,
   computeSyncedPayloadFingerprint,
+  decidePocketPullAction,
   decideRemoteSnapshotApplication,
   decideTwoWaySyncAction,
+  hasCloudChangedSinceLastSync,
+  hasUnsyncedPayloadChanges,
   mergeRemoteStatePreservingSelection,
   type RemoteSyncSource,
 } from "@/lib/sync/reconcile";
@@ -35,6 +38,10 @@ import type {
   SyncStatus,
   SyncTimestamps,
 } from "@/lib/sync/types";
+import {
+  isBrowserOffline,
+  useLiveSyncLifecycle,
+} from "./use-live-sync-lifecycle";
 
 export type JoinRoomOutcome =
   | "joined"
@@ -63,6 +70,28 @@ export type ManualSyncOutcome =
   | "decrypt_failed"
   | "error";
 
+export type PocketPullOutcome =
+  | "pulled"
+  | "up_to_date"
+  | "confirm_needed"
+  | "not_connected"
+  | "offline"
+  | "decrypt_failed"
+  | "error";
+
+export type PocketPullConfirmResolution =
+  | "pulled"
+  | "pushed"
+  | "cancelled"
+  | "offline"
+  | "error";
+
+export interface PendingPocketPullConflict {
+  remoteState: AppStateV1;
+  remoteUpdatedAtMs: number;
+  remoteIv: string | null;
+}
+
 interface UseLiveSyncOptions {
   state: AppStateV1;
   hydrated: boolean;
@@ -72,24 +101,17 @@ interface UseLiveSyncOptions {
   onConflictDetected?: () => void;
 }
 
-/** Coalesces rapid multi-field edits (e.g. 5h + Hit Limit) into one Firestore write. */
-const PUSH_DEBOUNCE_MS = 1200;
 const SYNCING_INDICATOR_DELAY_MS = 280;
-/** Keeps stream warm during quick alt-tabs (< 60s), then pauses idle background streams. */
-const BACKGROUND_PAUSE_DELAY_MS = 60_000;
-
-function isBrowserOffline(): boolean {
-  return typeof navigator !== "undefined" && !navigator.onLine;
-}
 
 /**
  * Coordinates opt-in real-time E2EE Live Sync over Firebase Cloud Firestore.
  *
- * Efficiency & reliability design for occasional 5h/7d timer updates:
- * - Deduplicates writes via payload fingerprinting + 1.2s coalescing debounce (flushed on tab hide).
- * - Uses a single `onSnapshot` stream while active (no redundant `getDoc` + `onSnapshot` double-read).
- * - Pauses idle streams after 60s in the background and cleanly resumes on return.
- * - Tracks real `lastSentAt` and `lastSyncedAt` timestamps persisted across reloads.
+ * Reliability invariants:
+ * - Pull-Before-Push Gate: verifies cloud state on startup, tab wake, and reconnect
+ *   before permitting background auto-pushes, preventing stale tabs from overwriting newer cloud data.
+ * - Clock-Skew Immunity: tracks per-write AES-GCM `iv` tokens alongside normalized payload
+ *   fingerprints (`accounts`, `preferences`, `globalResets`) instead of trusting device clocks.
+ * - Cross-Tab Lockstep: syncs `SyncSession` checkpoints across tabs and floating `/pocket` windows.
  */
 export function useLiveSync({
   state,
@@ -111,8 +133,11 @@ export function useLiveSync({
   });
   const [pendingConflict, setPendingConflict] =
     useState<PendingJoinConflict | null>(null);
+  const [pendingPocketPull, setPendingPocketPull] =
+    useState<PendingPocketPullConflict | null>(null);
   const [streamPaused, setStreamPaused] = useState(false);
   const [reconnectToken, setReconnectToken] = useState(0);
+  const [cloudReadyVersion, setCloudReadyVersion] = useState(0);
 
   const stateRef = useRef<AppStateV1>(state);
   const sessionRef = useRef<SyncSession | null>(session);
@@ -138,15 +163,32 @@ export function useLiveSync({
     };
   }, [onConflictDetected, onPairedFromLink, onRemoteUpdate]);
 
+  const cloudVerifiedRef = useRef(false);
+  const autoPushBlockedByConflictRef = useRef(false);
+  const reconcileSeqRef = useRef(0);
   const lastAppliedRemoteUpdatedAtRef = useRef<string | null>(null);
   const lastPushedUpdatedAtRef = useRef<string | null>(null);
   const lastSyncedFingerprintRef = useRef<string | null>(null);
   const lastAppliedRemoteAtMsRef = useRef<number | null>(null);
+  const lastAppliedCloudIvRef = useRef<string | null>(null);
   const needsRetryPushRef = useRef(false);
   const listenerDeadRef = useRef(false);
   const pendingPushTimerRef = useRef<number | null>(null);
   const backgroundPauseTimerRef = useRef<number | null>(null);
   const initHandledRef = useRef(false);
+
+  const markCloudVerified = useCallback(() => {
+    cloudVerifiedRef.current = true;
+    setCloudReadyVersion((prev) => prev + 1);
+  }, []);
+
+  const reviveStreamIfNeeded = useCallback(() => {
+    if (listenerDeadRef.current || streamPaused) {
+      listenerDeadRef.current = false;
+      setStreamPaused(false);
+      setReconnectToken((prev) => prev + 1);
+    }
+  }, [streamPaused]);
 
   const recordCheckpoint = useCallback(
     (
@@ -154,12 +196,18 @@ export function useLiveSync({
       params: {
         state: AppStateV1;
         cloudUpdatedAtMs: number;
+        cloudIv?: string | null;
         sentAtMs?: number;
         syncedAtMs: number;
       },
     ) => {
+      const fingerprint = computeSyncedPayloadFingerprint(params.state);
       const updated = updateSyncSessionCheckpoint(activeSession, {
         lastSyncedStateUpdatedAt: params.state.updatedAt,
+        lastSyncedFingerprint: fingerprint,
+        ...(params.cloudIv !== undefined
+          ? { lastSyncedCloudIv: params.cloudIv }
+          : {}),
         lastCloudUpdatedAtMs: params.cloudUpdatedAtMs,
         ...(params.sentAtMs !== undefined
           ? { lastPushedAtMs: params.sentAtMs }
@@ -167,12 +215,16 @@ export function useLiveSync({
         lastSyncedAtMs: params.syncedAtMs,
       });
       sessionRef.current = updated;
+      setSession(updated);
       lastAppliedRemoteAtMsRef.current = params.cloudUpdatedAtMs;
-      lastSyncedFingerprintRef.current = computeSyncedPayloadFingerprint(
-        params.state,
-      );
+      if (params.cloudIv) {
+        lastAppliedCloudIvRef.current = params.cloudIv;
+      }
+      lastSyncedFingerprintRef.current = fingerprint;
       setSyncTimestamps({
-        lastSentAt: updated.lastPushedAtMs ? new Date(updated.lastPushedAtMs) : null,
+        lastSentAt: updated.lastPushedAtMs
+          ? new Date(updated.lastPushedAtMs)
+          : null,
         lastSyncedAt: updated.lastSyncedAtMs
           ? new Date(updated.lastSyncedAtMs)
           : null,
@@ -186,18 +238,25 @@ export function useLiveSync({
       activeSession: SyncSession,
       remoteState: AppStateV1,
       remoteUpdatedAtMs: number,
+      remoteIv: string | null,
       source: RemoteSyncSource,
     ): "applied" | "up_to_date" | "kept_local" => {
       const hasUnpushedLocalEdits =
         needsRetryPushRef.current ||
-        (Boolean(activeSession.lastSyncedStateUpdatedAt) &&
-          stateRef.current.updatedAt !== activeSession.lastSyncedStateUpdatedAt);
+        hasUnsyncedPayloadChanges({
+          localState: stateRef.current,
+          session: activeSession,
+          inMemoryLastSyncedFingerprint: lastSyncedFingerprintRef.current,
+        });
 
       const decision = decideRemoteSnapshotApplication({
         localState: stateRef.current,
         remoteState,
         remoteUpdatedAtMs,
         lastAppliedRemoteAtMs: lastAppliedRemoteAtMsRef.current,
+        remoteIv,
+        lastAppliedCloudIv:
+          lastAppliedCloudIvRef.current ?? activeSession.lastSyncedCloudIv ?? null,
         hasUnpushedLocalEdits,
         source,
       });
@@ -206,9 +265,13 @@ export function useLiveSync({
         if (decision.reason === "already_equal") {
           const syncedAtMs =
             source === "manual_pull" ? Date.now() : remoteUpdatedAtMs;
+          needsRetryPushRef.current = false;
+          autoPushBlockedByConflictRef.current = false;
+          setPendingPocketPull(null);
           recordCheckpoint(activeSession, {
             state: stateRef.current,
             cloudUpdatedAtMs: remoteUpdatedAtMs,
+            cloudIv: remoteIv,
             syncedAtMs,
           });
           setSyncActivity({
@@ -228,10 +291,13 @@ export function useLiveSync({
       lastAppliedRemoteUpdatedAtRef.current = merged.updatedAt;
       lastPushedUpdatedAtRef.current = merged.updatedAt;
       needsRetryPushRef.current = false;
+      autoPushBlockedByConflictRef.current = false;
+      setPendingPocketPull(null);
       replaceState(merged);
       recordCheckpoint(activeSession, {
         state: merged,
         cloudUpdatedAtMs: remoteUpdatedAtMs,
+        cloudIv: remoteIv,
         syncedAtMs: Date.now(),
       });
       setSyncActivity({
@@ -245,6 +311,168 @@ export function useLiveSync({
       return "applied";
     },
     [recordCheckpoint, replaceState],
+  );
+
+  const pushStateToRoom = useCallback(
+    async (
+      activeSession: SyncSession,
+      targetState: AppStateV1,
+      options: { showSyncingImmediately: boolean; forceWrite?: boolean },
+    ): Promise<ManualPushOutcome> => {
+      if (isBrowserOffline()) {
+        needsRetryPushRef.current = true;
+        setStatus("offline");
+        return "offline";
+      }
+
+      const nextFingerprint = computeSyncedPayloadFingerprint(targetState);
+      if (
+        !options.forceWrite &&
+        lastSyncedFingerprintRef.current !== null &&
+        nextFingerprint === lastSyncedFingerprintRef.current
+      ) {
+        lastPushedUpdatedAtRef.current = targetState.updatedAt;
+        needsRetryPushRef.current = false;
+        setStatus("synced");
+        return "pushed";
+      }
+
+      let indicatorTimer: number | null = null;
+      if (options.showSyncingImmediately) {
+        setStatus("syncing");
+      } else {
+        indicatorTimer = window.setTimeout(() => {
+          setStatus("syncing");
+        }, SYNCING_INDICATOR_DELAY_MS);
+      }
+
+      try {
+        const written = await writeEncryptedRoom(
+          activeSession,
+          targetState,
+          activeSession.deviceId,
+          lastAppliedRemoteAtMsRef.current ?? activeSession.lastCloudUpdatedAtMs,
+        );
+        if (indicatorTimer !== null) window.clearTimeout(indicatorTimer);
+        lastPushedUpdatedAtRef.current = targetState.updatedAt;
+        needsRetryPushRef.current = false;
+        autoPushBlockedByConflictRef.current = false;
+        setPendingPocketPull(null);
+        recordCheckpoint(activeSession, {
+          state: targetState,
+          cloudUpdatedAtMs: written.updatedAtMs,
+          cloudIv: written.iv,
+          sentAtMs: written.updatedAtMs,
+          syncedAtMs: written.updatedAtMs,
+        });
+        setSyncActivity({
+          kind: "pushed",
+          cloudUpdatedAt: new Date(written.updatedAtMs),
+        });
+        setStatus("synced");
+        if (listenerDeadRef.current) {
+          listenerDeadRef.current = false;
+          setReconnectToken((prev) => prev + 1);
+        }
+        return "pushed";
+      } catch {
+        if (indicatorTimer !== null) window.clearTimeout(indicatorTimer);
+        needsRetryPushRef.current = true;
+        setStatus(isBrowserOffline() ? "offline" : "error");
+        return isBrowserOffline() ? "offline" : "error";
+      }
+    },
+    [recordCheckpoint],
+  );
+
+  /**
+   * Verifies cloud room state on cold mount, tab wake, or reconnect BEFORE allowing
+   * background auto-pushes. Prevents stale background tabs from overwriting newer cloud data.
+   */
+  const reconcileWithCloud = useCallback(
+    async (activeSession: SyncSession): Promise<void> => {
+      if (!configured) return;
+      if (isBrowserOffline()) {
+        setStatus("offline");
+        return;
+      }
+
+      const seq = ++reconcileSeqRef.current;
+      try {
+        const fetched = await fetchEncryptedRoom(activeSession);
+        if (
+          seq !== reconcileSeqRef.current ||
+          sessionRef.current?.roomId !== activeSession.roomId
+        ) {
+          return;
+        }
+
+        if (fetched.decryptFailed) {
+          setStatus("error");
+          return;
+        }
+
+        if (!fetched.exists || !fetched.state) {
+          autoPushBlockedByConflictRef.current = false;
+          markCloudVerified();
+          if (
+            needsRetryPushRef.current ||
+            stateRef.current.accounts.length > 0
+          ) {
+            await pushStateToRoom(activeSession, stateRef.current, {
+              showSyncingImmediately: false,
+            });
+          } else {
+            setStatus("synced");
+          }
+          return;
+        }
+
+        const cloudMs =
+          fetched.updatedAtMs ??
+          (Date.parse(fetched.state.updatedAt) || Date.now());
+        const cloudMoved = hasCloudChangedSinceLastSync({
+          remoteIv: fetched.iv,
+          lastSyncedCloudIv:
+            lastAppliedCloudIvRef.current ?? activeSession.lastSyncedCloudIv,
+          remoteUpdatedAtMs: cloudMs,
+          lastAppliedRemoteAtMs: lastAppliedRemoteAtMsRef.current,
+        });
+
+        const outcome = applyRemoteSnapshot(
+          activeSession,
+          fetched.state,
+          cloudMs,
+          fetched.iv,
+          "auto_pull",
+        );
+
+        if (outcome === "applied" || outcome === "up_to_date") {
+          autoPushBlockedByConflictRef.current = false;
+          markCloudVerified();
+          return;
+        }
+
+        // `kept_local`: safe to auto-push only when the cloud IV has NOT moved since our last sync.
+        if (!cloudMoved) {
+          autoPushBlockedByConflictRef.current = false;
+          markCloudVerified();
+          await pushStateToRoom(activeSession, stateRef.current, {
+            showSyncingImmediately: false,
+          });
+          return;
+        }
+
+        // Both cloud and local diverged while unsynced: hold auto-push to protect newer cloud data.
+        autoPushBlockedByConflictRef.current = true;
+        markCloudVerified();
+        setStatus("synced");
+      } catch {
+        if (seq !== reconcileSeqRef.current) return;
+        setStatus(isBrowserOffline() ? "offline" : "error");
+      }
+    },
+    [applyRemoteSnapshot, configured, markCloudVerified, pushStateToRoom],
   );
 
   const pullFromRoom = useCallback(
@@ -270,6 +498,7 @@ export function useLiveSync({
         }
 
         if (!fetched.exists || !fetched.state) {
+          markCloudVerified();
           setStatus("synced");
           return "empty";
         }
@@ -281,91 +510,19 @@ export function useLiveSync({
           activeSession,
           fetched.state,
           cloudMs,
+          fetched.iv,
           source,
         );
 
-        if (listenerDeadRef.current || streamPaused) {
-          listenerDeadRef.current = false;
-          setStreamPaused(false);
-          setReconnectToken((prev) => prev + 1);
-        }
-
+        markCloudVerified();
+        reviveStreamIfNeeded();
         return outcome === "applied" ? "pulled" : "up_to_date";
       } catch {
         setStatus(isBrowserOffline() ? "offline" : "error");
         return isBrowserOffline() ? "offline" : "error";
       }
     },
-    [applyRemoteSnapshot, configured, streamPaused],
-  );
-
-  const pushStateToRoom = useCallback(
-    async (
-      activeSession: SyncSession,
-      targetState: AppStateV1,
-      options: { showSyncingImmediately: boolean; forceWrite?: boolean },
-    ): Promise<ManualPushOutcome> => {
-      if (isBrowserOffline()) {
-        needsRetryPushRef.current = true;
-        setStatus("offline");
-        return "offline";
-      }
-
-      const nextFingerprint = computeSyncedPayloadFingerprint(targetState);
-      if (
-        !options.forceWrite &&
-        lastSyncedFingerprintRef.current !== null &&
-        nextFingerprint === lastSyncedFingerprintRef.current
-      ) {
-        // Nothing in accounts/preferences actually changed; skip redundant Firestore write.
-        lastPushedUpdatedAtRef.current = targetState.updatedAt;
-        needsRetryPushRef.current = false;
-        setStatus("synced");
-        return "pushed";
-      }
-
-      let indicatorTimer: number | null = null;
-      if (options.showSyncingImmediately) {
-        setStatus("syncing");
-      } else {
-        indicatorTimer = window.setTimeout(() => {
-          setStatus("syncing");
-        }, SYNCING_INDICATOR_DELAY_MS);
-      }
-
-      try {
-        const writtenAtMs = await writeEncryptedRoom(
-          activeSession,
-          targetState,
-          activeSession.deviceId,
-        );
-        if (indicatorTimer !== null) window.clearTimeout(indicatorTimer);
-        lastPushedUpdatedAtRef.current = targetState.updatedAt;
-        needsRetryPushRef.current = false;
-        recordCheckpoint(activeSession, {
-          state: targetState,
-          cloudUpdatedAtMs: writtenAtMs,
-          sentAtMs: writtenAtMs,
-          syncedAtMs: writtenAtMs,
-        });
-        setSyncActivity({
-          kind: "pushed",
-          cloudUpdatedAt: new Date(writtenAtMs),
-        });
-        setStatus("synced");
-        if (listenerDeadRef.current) {
-          listenerDeadRef.current = false;
-          setReconnectToken((prev) => prev + 1);
-        }
-        return "pushed";
-      } catch {
-        if (indicatorTimer !== null) window.clearTimeout(indicatorTimer);
-        needsRetryPushRef.current = true;
-        setStatus(isBrowserOffline() ? "offline" : "error");
-        return isBrowserOffline() ? "offline" : "error";
-      }
-    },
-    [recordCheckpoint],
+    [applyRemoteSnapshot, configured, markCloudVerified, reviveStreamIfNeeded],
   );
 
   const activateSession = useCallback(
@@ -373,6 +530,8 @@ export function useLiveSync({
       credentials: SyncCredentials,
       checkpoint?: {
         lastSyncedStateUpdatedAt?: string | null;
+        lastSyncedFingerprint?: string | null;
+        lastSyncedCloudIv?: string | null;
         lastCloudUpdatedAtMs?: number | null;
         lastPushedAtMs?: number | null;
         lastSyncedAtMs?: number | null;
@@ -383,7 +542,9 @@ export function useLiveSync({
       setSession(saved);
       setSyncTimestamps({
         lastSentAt: saved.lastPushedAtMs ? new Date(saved.lastPushedAtMs) : null,
-        lastSyncedAt: saved.lastSyncedAtMs ? new Date(saved.lastSyncedAtMs) : null,
+        lastSyncedAt: saved.lastSyncedAtMs
+          ? new Date(saved.lastSyncedAtMs)
+          : null,
       });
       return saved;
     },
@@ -405,9 +566,7 @@ export function useLiveSync({
         if (fetched.exists && fetched.state) {
           const localHasAccounts = localState.accounts.length > 0;
           const remoteHasAccounts = fetched.state.accounts.length > 0;
-          const differs =
-            JSON.stringify(localState.accounts) !==
-            JSON.stringify(fetched.state.accounts);
+          const differs = !areSyncedStatesEqual(localState, fetched.state);
 
           if (localHasAccounts && remoteHasAccounts && differs) {
             setPendingConflict({
@@ -428,36 +587,48 @@ export function useLiveSync({
             localState,
             fetched.state,
           );
+          const mergedFingerprint = computeSyncedPayloadFingerprint(merged);
           lastAppliedRemoteUpdatedAtRef.current = merged.updatedAt;
           lastPushedUpdatedAtRef.current = merged.updatedAt;
           lastAppliedRemoteAtMsRef.current = cloudMs;
-          lastSyncedFingerprintRef.current = computeSyncedPayloadFingerprint(merged);
+          lastAppliedCloudIvRef.current = fetched.iv;
+          lastSyncedFingerprintRef.current = mergedFingerprint;
+          autoPushBlockedByConflictRef.current = false;
           replaceState(merged);
           activateSession(credentials, {
             lastSyncedStateUpdatedAt: merged.updatedAt,
+            lastSyncedFingerprint: mergedFingerprint,
+            lastSyncedCloudIv: fetched.iv,
             lastCloudUpdatedAtMs: cloudMs,
             lastPushedAtMs: null,
             lastSyncedAtMs: nowMs,
           });
+          markCloudVerified();
           setSyncActivity({ kind: "pulled", cloudUpdatedAt: new Date(cloudMs) });
           setStatus("synced");
           return "joined";
         }
 
         const saved = activateSession(credentials);
-        const writtenAtMs = await writeEncryptedRoom(
+        const written = await writeEncryptedRoom(
           saved,
           localState,
           saved.deviceId,
         );
         lastPushedUpdatedAtRef.current = localState.updatedAt;
+        autoPushBlockedByConflictRef.current = false;
         recordCheckpoint(saved, {
           state: localState,
-          cloudUpdatedAtMs: writtenAtMs,
-          sentAtMs: writtenAtMs,
-          syncedAtMs: writtenAtMs,
+          cloudUpdatedAtMs: written.updatedAtMs,
+          cloudIv: written.iv,
+          sentAtMs: written.updatedAtMs,
+          syncedAtMs: written.updatedAtMs,
         });
-        setSyncActivity({ kind: "pushed", cloudUpdatedAt: new Date(writtenAtMs) });
+        markCloudVerified();
+        setSyncActivity({
+          kind: "pushed",
+          cloudUpdatedAt: new Date(written.updatedAtMs),
+        });
         setStatus("synced");
         return "joined";
       } catch {
@@ -465,8 +636,32 @@ export function useLiveSync({
         return "error";
       }
     },
-    [activateSession, configured, recordCheckpoint, replaceState],
+    [
+      activateSession,
+      configured,
+      markCloudVerified,
+      recordCheckpoint,
+      replaceState,
+    ],
   );
+
+  const flushVerifiedPendingPush = useCallback(() => {
+    if (pendingPushTimerRef.current === null) return;
+    window.clearTimeout(pendingPushTimerRef.current);
+    pendingPushTimerRef.current = null;
+    const activeSession = sessionRef.current;
+    if (
+      !configured ||
+      !activeSession ||
+      !cloudVerifiedRef.current ||
+      autoPushBlockedByConflictRef.current
+    ) {
+      return;
+    }
+    void pushStateToRoom(activeSession, stateRef.current, {
+      showSyncingImmediately: false,
+    });
+  }, [configured, pushStateToRoom]);
 
   // Hydrate existing session or auto-pair from `#sync=` hash once app state is ready.
   useEffect(() => {
@@ -490,25 +685,33 @@ export function useLiveSync({
     if (!configured) return;
     const saved = loadSyncSession();
     if (saved) {
-      // Prevent stale localStorage state from pushing to Firestore before the stream delivers cloud state.
-      const hasUnpushedLocalEdits = Boolean(
-        saved.lastSyncedStateUpdatedAt &&
-          stateRef.current.updatedAt !== saved.lastSyncedStateUpdatedAt,
-      );
-      if (!hasUnpushedLocalEdits) {
+      cloudVerifiedRef.current = false;
+      autoPushBlockedByConflictRef.current = false;
+      lastAppliedRemoteAtMsRef.current = saved.lastCloudUpdatedAtMs ?? null;
+      lastAppliedCloudIvRef.current = saved.lastSyncedCloudIv ?? null;
+      lastSyncedFingerprintRef.current = saved.lastSyncedFingerprint ?? null;
+
+      const hasUnpushed = hasUnsyncedPayloadChanges({
+        localState: stateRef.current,
+        session: saved,
+      });
+      if (!hasUnpushed) {
         lastAppliedRemoteUpdatedAtRef.current = stateRef.current.updatedAt;
         lastPushedUpdatedAtRef.current = stateRef.current.updatedAt;
-        lastSyncedFingerprintRef.current = computeSyncedPayloadFingerprint(
-          stateRef.current,
-        );
+        if (!lastSyncedFingerprintRef.current) {
+          lastSyncedFingerprintRef.current = computeSyncedPayloadFingerprint(
+            stateRef.current,
+          );
+        }
       }
-      lastAppliedRemoteAtMsRef.current = saved.lastCloudUpdatedAtMs ?? null;
 
       const frame = requestAnimationFrame(() => {
         sessionRef.current = saved;
         setSession(saved);
         setSyncTimestamps({
-          lastSentAt: saved.lastPushedAtMs ? new Date(saved.lastPushedAtMs) : null,
+          lastSentAt: saved.lastPushedAtMs
+            ? new Date(saved.lastPushedAtMs)
+            : null,
           lastSyncedAt: saved.lastSyncedAtMs
             ? new Date(saved.lastSyncedAtMs)
             : saved.lastCloudUpdatedAtMs
@@ -522,166 +725,44 @@ export function useLiveSync({
           });
         }
         setStatus(isBrowserOffline() ? "offline" : "connecting");
+        void reconcileWithCloud(saved);
       });
       return () => cancelAnimationFrame(frame);
     }
-  }, [configured, hydrated, joinWithCredentials]);
+  }, [configured, hydrated, joinWithCredentials, reconcileWithCloud]);
 
-  // Single live `onSnapshot` subscription while tab is active (paused after 60s in background).
-  useEffect(() => {
-    if (!configured || !session || streamPaused) return;
-    let active = true;
-    let unsubscribe: (() => void) | undefined;
-    listenerDeadRef.current = false;
-
-    void subscribeToEncryptedRoom(session, session.deviceId, {
-      onRemoteState: (remoteState, remoteUpdatedAtMs) => {
-        if (!active) return;
-        const currentSession = sessionRef.current ?? session;
-        applyRemoteSnapshot(
-          currentSession,
-          remoteState,
-          remoteUpdatedAtMs,
-          "realtime",
-        );
-      },
-      onDecryptError: () => {
-        if (!active) return;
-        listenerDeadRef.current = true;
-        setStatus("error");
-      },
-      onConnectionError: () => {
-        if (!active) return;
-        // Firestore permanently terminates `onSnapshot` on error; mark dead so wake/online/pull revives it.
-        listenerDeadRef.current = true;
-        setStatus(isBrowserOffline() ? "offline" : "error");
-      },
-    })
-      .then((unsub) => {
-        if (!active) {
-          unsub();
-          return;
-        }
-        unsubscribe = unsub;
-        setStatus((prev) => (prev === "connecting" ? "synced" : prev));
-      })
-      .catch(() => {
-        if (!active) return;
-        listenerDeadRef.current = true;
-        setStatus(isBrowserOffline() ? "offline" : "error");
-      });
-
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, [applyRemoteSnapshot, configured, reconnectToken, session, streamPaused]);
-
-  // Coalesced push to Firestore whenever synced state fields actually change.
-  useEffect(() => {
-    if (!configured || !hydrated || !session) return;
-    if (state.updatedAt === lastAppliedRemoteUpdatedAtRef.current) return;
-    if (state.updatedAt === lastPushedUpdatedAtRef.current) return;
-
-    const timer = window.setTimeout(() => {
-      pendingPushTimerRef.current = null;
-      const activeSession = sessionRef.current ?? session;
-      void pushStateToRoom(activeSession, stateRef.current, {
-        showSyncingImmediately: false,
-      });
-    }, PUSH_DEBOUNCE_MS);
-    pendingPushTimerRef.current = timer;
-
-    return () => {
-      if (pendingPushTimerRef.current === timer) {
-        pendingPushTimerRef.current = null;
-      }
-      window.clearTimeout(timer);
-    };
-  }, [configured, hydrated, pushStateToRoom, session, state]);
-
-  // Lifecycle efficiency: flush pending pushes on hide, pause idle stream after 60s, resume cleanly on wake/online.
-  useEffect(() => {
-    if (!configured || !session) return;
-
-    const clearBackgroundPauseTimer = () => {
-      if (backgroundPauseTimerRef.current !== null) {
-        window.clearTimeout(backgroundPauseTimerRef.current);
-        backgroundPauseTimerRef.current = null;
-      }
-    };
-
-    const flushPendingPush = () => {
-      if (pendingPushTimerRef.current === null) return;
-      window.clearTimeout(pendingPushTimerRef.current);
-      pendingPushTimerRef.current = null;
-      const activeSession = sessionRef.current ?? session;
-      void pushStateToRoom(activeSession, stateRef.current, {
-        showSyncingImmediately: false,
-      });
-    };
-
-    const handleOnline = () => {
-      clearBackgroundPauseTimer();
-      setStreamPaused(false);
-      if (listenerDeadRef.current) {
-        listenerDeadRef.current = false;
-        setReconnectToken((prev) => prev + 1);
-      }
-      const activeSession = sessionRef.current ?? session;
-      if (needsRetryPushRef.current) {
-        void pushStateToRoom(activeSession, stateRef.current, {
-          showSyncingImmediately: true,
-        });
-      }
-    };
-
-    const handleOffline = () => setStatus("offline");
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
-        flushPendingPush();
-        clearBackgroundPauseTimer();
-        backgroundPauseTimerRef.current = window.setTimeout(() => {
-          backgroundPauseTimerRef.current = null;
-          setStreamPaused(true);
-        }, BACKGROUND_PAUSE_DELAY_MS);
-        return;
-      }
-
-      if (document.visibilityState !== "visible") return;
-      clearBackgroundPauseTimer();
-      if (isBrowserOffline()) {
-        setStatus("offline");
-        return;
-      }
-
-      const activeSession = sessionRef.current ?? session;
-      // Resuming a paused stream automatically re-attaches `onSnapshot` (1 single Firestore read).
-      setStreamPaused(false);
-      if (listenerDeadRef.current) {
-        listenerDeadRef.current = false;
-        setReconnectToken((prev) => prev + 1);
-      }
-      if (needsRetryPushRef.current) {
-        void pushStateToRoom(activeSession, stateRef.current, {
-          showSyncingImmediately: false,
-        });
-      }
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    window.addEventListener("pagehide", flushPendingPush);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      clearBackgroundPauseTimer();
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("pagehide", flushPendingPush);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [configured, pushStateToRoom, session]);
+  useLiveSyncLifecycle({
+    configured,
+    hydrated,
+    state,
+    session,
+    streamPaused,
+    reconnectToken,
+    cloudReadyVersion,
+    stateRef,
+    sessionRef,
+    cloudVerifiedRef,
+    autoPushBlockedByConflictRef,
+    lastAppliedRemoteUpdatedAtRef,
+    lastPushedUpdatedAtRef,
+    lastSyncedFingerprintRef,
+    lastAppliedRemoteAtMsRef,
+    lastAppliedCloudIvRef,
+    needsRetryPushRef,
+    listenerDeadRef,
+    pendingPushTimerRef,
+    backgroundPauseTimerRef,
+    setSession,
+    setStatus,
+    setSyncActivity,
+    setSyncTimestamps,
+    setStreamPaused,
+    setReconnectToken,
+    applyRemoteSnapshot,
+    reconcileWithCloud,
+    pushStateToRoom,
+    flushVerifiedPendingPush,
+  });
 
   const enableLiveSync = useCallback(async (): Promise<boolean> => {
     if (!configured) return false;
@@ -689,19 +770,25 @@ export function useLiveSync({
     try {
       const credentials = generateSyncCredentials();
       const saved = activateSession(credentials);
-      const writtenAtMs = await writeEncryptedRoom(
+      const written = await writeEncryptedRoom(
         saved,
         stateRef.current,
         saved.deviceId,
       );
       lastPushedUpdatedAtRef.current = stateRef.current.updatedAt;
+      autoPushBlockedByConflictRef.current = false;
       recordCheckpoint(saved, {
         state: stateRef.current,
-        cloudUpdatedAtMs: writtenAtMs,
-        sentAtMs: writtenAtMs,
-        syncedAtMs: writtenAtMs,
+        cloudUpdatedAtMs: written.updatedAtMs,
+        cloudIv: written.iv,
+        sentAtMs: written.updatedAtMs,
+        syncedAtMs: written.updatedAtMs,
       });
-      setSyncActivity({ kind: "pushed", cloudUpdatedAt: new Date(writtenAtMs) });
+      markCloudVerified();
+      setSyncActivity({
+        kind: "pushed",
+        cloudUpdatedAt: new Date(written.updatedAtMs),
+      });
       setStatus("synced");
       return true;
     } catch {
@@ -711,7 +798,7 @@ export function useLiveSync({
       setStatus(isBrowserOffline() ? "offline" : "error");
       return false;
     }
-  }, [activateSession, configured, recordCheckpoint]);
+  }, [activateSession, configured, markCloudVerified, recordCheckpoint]);
 
   const joinRoomByInput = useCallback(
     async (rawInput: string): Promise<JoinRoomOutcome> => {
@@ -731,23 +818,34 @@ export function useLiveSync({
       setStatus("connecting");
       try {
         if (choice === "use_remote") {
-          const cloudMs = Date.parse(conflict.remoteState.updatedAt) || Date.now();
+          const fetched = await fetchEncryptedRoom(conflict.credentials);
+          const remoteTarget =
+            fetched.exists && fetched.state ? fetched.state : conflict.remoteState;
+          const cloudMs =
+            fetched.updatedAtMs ??
+            (Date.parse(remoteTarget.updatedAt) || Date.now());
           const nowMs = Date.now();
           const merged = mergeRemoteStatePreservingSelection(
             stateRef.current,
-            conflict.remoteState,
+            remoteTarget,
           );
+          const mergedFingerprint = computeSyncedPayloadFingerprint(merged);
           lastAppliedRemoteUpdatedAtRef.current = merged.updatedAt;
           lastPushedUpdatedAtRef.current = merged.updatedAt;
           lastAppliedRemoteAtMsRef.current = cloudMs;
-          lastSyncedFingerprintRef.current = computeSyncedPayloadFingerprint(merged);
+          lastAppliedCloudIvRef.current = fetched.iv;
+          lastSyncedFingerprintRef.current = mergedFingerprint;
+          autoPushBlockedByConflictRef.current = false;
           replaceState(merged);
           activateSession(conflict.credentials, {
             lastSyncedStateUpdatedAt: merged.updatedAt,
+            lastSyncedFingerprint: mergedFingerprint,
+            lastSyncedCloudIv: fetched.iv,
             lastCloudUpdatedAtMs: cloudMs,
             lastPushedAtMs: null,
             lastSyncedAtMs: nowMs,
           });
+          markCloudVerified();
           setSyncActivity({ kind: "pulled", cloudUpdatedAt: new Date(cloudMs) });
         } else {
           const saved = activateSession(conflict.credentials);
@@ -756,19 +854,25 @@ export function useLiveSync({
             updatedAt: new Date().toISOString(),
           };
           replaceState(refreshedLocal);
-          const writtenAtMs = await writeEncryptedRoom(
+          const written = await writeEncryptedRoom(
             saved,
             refreshedLocal,
             saved.deviceId,
           );
           lastPushedUpdatedAtRef.current = refreshedLocal.updatedAt;
+          autoPushBlockedByConflictRef.current = false;
           recordCheckpoint(saved, {
             state: refreshedLocal,
-            cloudUpdatedAtMs: writtenAtMs,
-            sentAtMs: writtenAtMs,
-            syncedAtMs: writtenAtMs,
+            cloudUpdatedAtMs: written.updatedAtMs,
+            cloudIv: written.iv,
+            sentAtMs: written.updatedAtMs,
+            syncedAtMs: written.updatedAtMs,
           });
-          setSyncActivity({ kind: "pushed", cloudUpdatedAt: new Date(writtenAtMs) });
+          markCloudVerified();
+          setSyncActivity({
+            kind: "pushed",
+            cloudUpdatedAt: new Date(written.updatedAtMs),
+          });
         }
         setStatus("synced");
         return true;
@@ -777,12 +881,22 @@ export function useLiveSync({
         return false;
       }
     },
-    [activateSession, pendingConflict, recordCheckpoint, replaceState],
+    [
+      activateSession,
+      markCloudVerified,
+      pendingConflict,
+      recordCheckpoint,
+      replaceState,
+    ],
   );
 
   const pullNow = useCallback(async (): Promise<ManualPullOutcome> => {
     const activeSession = sessionRef.current;
     if (!activeSession) return "error";
+    if (pendingPushTimerRef.current !== null) {
+      window.clearTimeout(pendingPushTimerRef.current);
+      pendingPushTimerRef.current = null;
+    }
     return pullFromRoom(activeSession, "manual_pull");
   }, [pullFromRoom]);
 
@@ -794,6 +908,8 @@ export function useLiveSync({
       pendingPushTimerRef.current = null;
     }
 
+    autoPushBlockedByConflictRef.current = false;
+    markCloudVerified();
     const refreshedLocal: AppStateV1 = {
       ...stateRef.current,
       updatedAt: new Date().toISOString(),
@@ -804,7 +920,158 @@ export function useLiveSync({
       showSyncingImmediately: true,
       forceWrite: true,
     });
-  }, [pushStateToRoom, replaceState]);
+  }, [markCloudVerified, pushStateToRoom, replaceState]);
+
+  /**
+   * Pull-only refresh action for `/pocket` (`Opsi B`):
+   * - Never silently pushes stale local state to Firestore.
+   * - Immediately pulls when this device has no unsent local edits.
+   * - Pauses and surfaces `pendingPocketPull` (`"confirm_needed"`) when unsent local edits
+   *   would be overwritten by a differing cloud snapshot.
+   */
+  const pullForPocket = useCallback(async (): Promise<PocketPullOutcome> => {
+    const activeSession = sessionRef.current;
+    if (!configured || !activeSession) return "not_connected";
+    if (isBrowserOffline()) {
+      setStatus("offline");
+      return "offline";
+    }
+
+    const hadPendingTimer = pendingPushTimerRef.current !== null;
+    if (pendingPushTimerRef.current !== null) {
+      window.clearTimeout(pendingPushTimerRef.current);
+      pendingPushTimerRef.current = null;
+    }
+
+    setStatus("syncing");
+    try {
+      const fetched = await fetchEncryptedRoom(activeSession);
+      if (fetched.decryptFailed) {
+        setStatus("error");
+        return "decrypt_failed";
+      }
+
+      if (!fetched.exists || !fetched.state) {
+        markCloudVerified();
+        setStatus("synced");
+        reviveStreamIfNeeded();
+        return "up_to_date";
+      }
+
+      const localState = stateRef.current;
+      const cloudMs =
+        fetched.updatedAtMs ??
+        (Date.parse(fetched.state.updatedAt) || Date.now());
+
+      const hasUnpushedLocalEdits =
+        hadPendingTimer ||
+        needsRetryPushRef.current ||
+        autoPushBlockedByConflictRef.current ||
+        hasUnsyncedPayloadChanges({
+          localState,
+          session: activeSession,
+          inMemoryLastSyncedFingerprint: lastSyncedFingerprintRef.current,
+        });
+
+      const pocketAction = decidePocketPullAction({
+        localState,
+        remoteState: fetched.state,
+        hasUnpushedLocalEdits,
+      });
+
+      if (pocketAction === "up_to_date") {
+        needsRetryPushRef.current = false;
+        autoPushBlockedByConflictRef.current = false;
+        setPendingPocketPull(null);
+        recordCheckpoint(activeSession, {
+          state: localState,
+          cloudUpdatedAtMs: cloudMs,
+          cloudIv: fetched.iv,
+          syncedAtMs: Date.now(),
+        });
+        markCloudVerified();
+        setSyncActivity({
+          kind: "up_to_date",
+          cloudUpdatedAt: new Date(cloudMs),
+        });
+        setStatus("synced");
+        reviveStreamIfNeeded();
+        return "up_to_date";
+      }
+
+      if (pocketAction === "pull") {
+        applyRemoteSnapshot(
+          activeSession,
+          fetched.state,
+          cloudMs,
+          fetched.iv,
+          "manual_pull",
+        );
+        markCloudVerified();
+        reviveStreamIfNeeded();
+        return "pulled";
+      }
+
+      autoPushBlockedByConflictRef.current = true;
+      markCloudVerified();
+      setPendingPocketPull({
+        remoteState: fetched.state,
+        remoteUpdatedAtMs: cloudMs,
+        remoteIv: fetched.iv,
+      });
+      setStatus("synced");
+      reviveStreamIfNeeded();
+      return "confirm_needed";
+    } catch {
+      const offline = isBrowserOffline();
+      setStatus(offline ? "offline" : "error");
+      return offline ? "offline" : "error";
+    }
+  }, [
+    applyRemoteSnapshot,
+    configured,
+    markCloudVerified,
+    recordCheckpoint,
+    reviveStreamIfNeeded,
+  ]);
+
+  const confirmPocketPull = useCallback(
+    async (
+      choice: "pull" | "push" | "cancel",
+    ): Promise<PocketPullConfirmResolution> => {
+      const pending = pendingPocketPull;
+      setPendingPocketPull(null);
+      if (!pending || choice === "cancel") return "cancelled";
+
+      const activeSession = sessionRef.current;
+      if (!activeSession) return "error";
+
+      if (choice === "pull") {
+        applyRemoteSnapshot(
+          activeSession,
+          pending.remoteState,
+          pending.remoteUpdatedAtMs,
+          pending.remoteIv,
+          "manual_pull",
+        );
+        autoPushBlockedByConflictRef.current = false;
+        markCloudVerified();
+        reviveStreamIfNeeded();
+        return "pulled";
+      }
+
+      const pushOutcome = await pushNow();
+      if (pushOutcome === "pushed") return "pushed";
+      return pushOutcome === "offline" ? "offline" : "error";
+    },
+    [
+      applyRemoteSnapshot,
+      markCloudVerified,
+      pendingPocketPull,
+      pushNow,
+      reviveStreamIfNeeded,
+    ],
+  );
 
   const syncNow = useCallback(async (): Promise<ManualSyncOutcome> => {
     const activeSession = sessionRef.current;
@@ -830,14 +1097,14 @@ export function useLiveSync({
       }
 
       const localState = stateRef.current;
-      const currentFingerprint = computeSyncedPayloadFingerprint(localState);
       const hasUnpushedLocalEdits =
         hadPendingTimer ||
         needsRetryPushRef.current ||
-        (lastSyncedFingerprintRef.current !== null &&
-          currentFingerprint !== lastSyncedFingerprintRef.current) ||
-        (Boolean(activeSession.lastSyncedStateUpdatedAt) &&
-          localState.updatedAt !== activeSession.lastSyncedStateUpdatedAt);
+        hasUnsyncedPayloadChanges({
+          localState,
+          session: activeSession,
+          inMemoryLastSyncedFingerprint: lastSyncedFingerprintRef.current,
+        });
 
       const remoteState = fetched.exists ? fetched.state : null;
       const cloudMs =
@@ -849,24 +1116,22 @@ export function useLiveSync({
         remoteState,
         remoteUpdatedAtMs: cloudMs,
         lastAppliedRemoteAtMs: lastAppliedRemoteAtMsRef.current,
+        remoteIv: fetched.iv,
+        lastSyncedCloudIv:
+          lastAppliedCloudIvRef.current ?? activeSession.lastSyncedCloudIv,
         hasUnpushedLocalEdits,
       });
 
-      const reviveStreamIfNeeded = () => {
-        if (listenerDeadRef.current || streamPaused) {
-          listenerDeadRef.current = false;
-          setStreamPaused(false);
-          setReconnectToken((prev) => prev + 1);
-        }
-      };
-
       if (action === "noop") {
         const syncedMs = cloudMs ?? Date.now();
+        autoPushBlockedByConflictRef.current = false;
         recordCheckpoint(activeSession, {
           state: localState,
           cloudUpdatedAtMs: syncedMs,
+          cloudIv: fetched.iv,
           syncedAtMs: Date.now(),
         });
+        markCloudVerified();
         setSyncActivity({
           kind: "up_to_date",
           cloudUpdatedAt: new Date(syncedMs),
@@ -878,28 +1143,20 @@ export function useLiveSync({
 
       if (action === "pull" && remoteState) {
         const appliedCloudMs = cloudMs ?? Date.now();
-        const merged = mergeRemoteStatePreservingSelection(
-          localState,
+        applyRemoteSnapshot(
+          activeSession,
           remoteState,
+          appliedCloudMs,
+          fetched.iv,
+          "manual_pull",
         );
-        lastAppliedRemoteUpdatedAtRef.current = merged.updatedAt;
-        lastPushedUpdatedAtRef.current = merged.updatedAt;
-        needsRetryPushRef.current = false;
-        replaceState(merged);
-        recordCheckpoint(activeSession, {
-          state: merged,
-          cloudUpdatedAtMs: appliedCloudMs,
-          syncedAtMs: Date.now(),
-        });
-        setSyncActivity({
-          kind: "pulled",
-          cloudUpdatedAt: new Date(appliedCloudMs),
-        });
-        setStatus("synced");
+        markCloudVerified();
         reviveStreamIfNeeded();
         return "pulled";
       }
 
+      autoPushBlockedByConflictRef.current = false;
+      markCloudVerified();
       const refreshedLocal: AppStateV1 = {
         ...localState,
         updatedAt: new Date().toISOString(),
@@ -918,11 +1175,13 @@ export function useLiveSync({
       return offline ? "offline" : "error";
     }
   }, [
+    applyRemoteSnapshot,
     configured,
+    markCloudVerified,
     pushStateToRoom,
     recordCheckpoint,
     replaceState,
-    streamPaused,
+    reviveStreamIfNeeded,
   ]);
 
   const disconnect = useCallback(() => {
@@ -938,12 +1197,16 @@ export function useLiveSync({
     sessionRef.current = null;
     setSession(null);
     setPendingConflict(null);
+    setPendingPocketPull(null);
     setSyncActivity(null);
     setSyncTimestamps({ lastSentAt: null, lastSyncedAt: null });
     setStreamPaused(false);
+    cloudVerifiedRef.current = false;
+    autoPushBlockedByConflictRef.current = false;
     needsRetryPushRef.current = false;
     listenerDeadRef.current = false;
     lastAppliedRemoteAtMsRef.current = null;
+    lastAppliedCloudIvRef.current = null;
     lastSyncedFingerprintRef.current = null;
     setStatus(configured ? "local" : "unconfigured");
   }, [configured]);
@@ -955,11 +1218,14 @@ export function useLiveSync({
     syncActivity,
     syncTimestamps,
     pendingConflict,
+    pendingPocketPull,
     enableLiveSync,
     joinRoomByInput,
     resolveConflict,
     pullNow,
     pushNow,
+    pullForPocket,
+    confirmPocketPull,
     syncNow,
     disconnect,
   };

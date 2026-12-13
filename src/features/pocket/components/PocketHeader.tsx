@@ -16,7 +16,7 @@ interface PocketHeaderProps {
 
 /**
  * Sticky, single-row mobile-first header for `/pocket` exposing only the top
- * quick-mode actions: Refresh (bidirectional get/send), Keep Awake, and Full View.
+ * quick-mode actions: Refresh (pull-only latest data), Keep Awake, and Full View.
  */
 export function PocketHeader({
   locale,
