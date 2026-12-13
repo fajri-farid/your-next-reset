@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.5.0";
+export const CURRENT_VERSION = "0.5.1";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,38 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.5.0",
+    version: "0.5.1",
     date: "2026-12-13",
     isLatest: true,
+    en: {
+      summary:
+        "Keep Pocket and Live Sync from overwriting newer timers on your other devices.",
+      added: [
+        "In Pocket, if this device has unsent changes when you tap Refresh, a prompt now lets you choose between Pull latest, Send this screen, or Cancel.",
+      ],
+      fixed: [
+        "Tapping Refresh in Pocket now only pulls the latest synced timers instead of sending older data from your current screen.",
+        "Reopening Pocket or unlocking your phone now checks for newer synced timers first before sending automatic updates.",
+        "Live Sync stays accurate even when your phone and computer clocks differ by a few seconds, keeps floating Pocket mini-windows in sync with the main tab, and detects Global Reset updates reliably.",
+      ],
+    },
+    id: {
+      summary:
+        "Jaga Pocket dan Live Sync agar tidak menimpa timer yang lebih baru dari perangkat lain.",
+      added: [
+        "Di Pocket, jika perangkat ini masih punya perubahan yang belum terkirim saat kamu menekan Segarkan, kini muncul pilihan Ambil terbaru, Kirim layar ini, atau Batal.",
+      ],
+      fixed: [
+        "Tombol Segarkan di Pocket kini khusus mengambil data terbaru dari ruang sync dan tidak lagi diam-diam mengirim data lama dari layar saat ini.",
+        "Membuka ulang Pocket atau menyalakan kembali layar HP kini mengecek data terbaru lebih dulu sebelum mengirim pembaruan otomatis.",
+        "Live Sync tetap akurat meski jam HP dan laptop berbeda beberapa detik, menjaga jendela mini Pocket tetap selaras dengan tab utama, serta mendeteksi perubahan Global Reset dengan andal.",
+      ],
+    },
+  },
+  {
+    version: "0.5.0",
+    date: "2026-12-13",
+    isLatest: false,
     en: {
       summary: "Record how much AI quota each account has left and see which account you can use next.",
       added: [

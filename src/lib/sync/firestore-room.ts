@@ -14,11 +14,23 @@ export interface RoomFetchResult {
   exists: boolean;
   state: AppStateV1 | null;
   updatedAtMs: number | null;
+  /** Random 96-bit AES-GCM nonce identifying this exact encrypted cloud write. */
+  iv: string | null;
   decryptFailed: boolean;
 }
 
+export interface RoomWriteResult {
+  updatedAtMs: number;
+  /** Fresh 96-bit AES-GCM nonce generated for this write. */
+  iv: string;
+}
+
 export interface RoomSubscriptionCallbacks {
-  onRemoteState: (state: AppStateV1, updatedAtMs: number) => void;
+  onRemoteState: (
+    state: AppStateV1,
+    updatedAtMs: number,
+    iv: string,
+  ) => void;
   onDecryptError: () => void;
   onConnectionError: (error: Error) => void;
 }
@@ -40,6 +52,7 @@ export async function fetchEncryptedRoom(
       exists: false,
       state: null,
       updatedAtMs: null,
+      iv: null,
       decryptFailed: false,
     };
   }
@@ -56,6 +69,7 @@ export async function fetchEncryptedRoom(
       exists: true,
       state: null,
       updatedAtMs,
+      iv: iv || null,
       decryptFailed: true,
     };
   }
@@ -64,6 +78,7 @@ export async function fetchEncryptedRoom(
     exists: true,
     state,
     updatedAtMs,
+    iv,
     decryptFailed: false,
   };
 }
@@ -71,12 +86,16 @@ export async function fetchEncryptedRoom(
 /**
  * Encrypts `state` client-side (`AES-256-GCM`) and writes it to `syncRooms/{roomId}`
  * with a fresh IV, one-way `writeHash`, and 90-day `expiresAt` timestamp.
+ *
+ * Passes `minUpdatedAtMs` so a device whose clock lags behind another device by a few
+ * seconds never writes a regressing `updatedAtMs` integer into the room document.
  */
 export async function writeEncryptedRoom(
   credentials: SyncCredentials,
   state: AppStateV1,
   deviceId: string,
-): Promise<number> {
+  minUpdatedAtMs?: number | null,
+): Promise<RoomWriteResult> {
   const [{ db }, { doc, setDoc, Timestamp }, encrypted, writeHash] =
     await Promise.all([
       getFirebaseServices(),
@@ -85,7 +104,12 @@ export async function writeEncryptedRoom(
       computeWriteHash(credentials.secretKey),
     ]);
 
-  const updatedAtMs = Date.now();
+  const nowMs = Date.now();
+  const updatedAtMs =
+    typeof minUpdatedAtMs === "number" && Number.isFinite(minUpdatedAtMs)
+      ? Math.max(nowMs, Math.trunc(minUpdatedAtMs) + 1)
+      : nowMs;
+
   await setDoc(doc(db, SYNC_COLLECTION, credentials.roomId), {
     schemaVersion: 1,
     ciphertext: encrypted.ciphertext,
@@ -96,7 +120,7 @@ export async function writeEncryptedRoom(
     expiresAt: Timestamp.fromMillis(updatedAtMs + ROOM_TTL_MS),
   });
 
-  return updatedAtMs;
+  return { updatedAtMs, iv: encrypted.iv };
 }
 
 /**
@@ -138,7 +162,7 @@ export async function subscribeToEncryptedRoom(
             callbacks.onDecryptError();
             return;
           }
-          callbacks.onRemoteState(decrypted, updatedAtMs);
+          callbacks.onRemoteState(decrypted, updatedAtMs, iv);
         },
       );
     },

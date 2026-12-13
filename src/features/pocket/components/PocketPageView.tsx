@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
 import { PocketAccountCard } from "@/features/pocket/components/PocketAccountCard";
 import { PocketHeader } from "@/features/pocket/components/PocketHeader";
+import { PocketPullConfirmDialog } from "@/features/pocket/components/PocketPullConfirmDialog";
 import { useWakeLock } from "@/features/pocket/hooks/use-wake-lock";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
 import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
@@ -83,13 +84,13 @@ export function PocketPageView() {
     setIsRefreshing(true);
 
     try {
-      const outcome = await liveSync.syncNow();
+      const outcome = await liveSync.pullForPocket();
       if (outcome === "pulled") {
         pushToast({ variant: "ready", title: dict.pocket.refreshPulledToast });
-      } else if (outcome === "pushed") {
-        pushToast({ variant: "ready", title: dict.pocket.refreshPushedToast });
       } else if (outcome === "up_to_date") {
         pushToast({ variant: "info", title: dict.pocket.refreshUpToDateToast });
+      } else if (outcome === "confirm_needed") {
+        // Handled interactively via `PocketPullConfirmDialog` without overwriting either side.
       } else if (outcome === "not_connected") {
         reloadFromStorage();
         pushToast({ variant: "info", title: dict.pocket.refreshLocalToast });
@@ -101,6 +102,21 @@ export function PocketPageView() {
       }
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const handleResolvePocketPull = async (
+    choice: "pull" | "push" | "cancel",
+  ) => {
+    const resolution = await liveSync.confirmPocketPull(choice);
+    if (resolution === "pulled") {
+      pushToast({ variant: "ready", title: dict.pocket.refreshPulledToast });
+    } else if (resolution === "pushed") {
+      pushToast({ variant: "ready", title: dict.pocket.refreshPushedToast });
+    } else if (resolution === "offline") {
+      pushToast({ variant: "info", title: dict.pocket.refreshOfflineToast });
+    } else if (resolution === "error") {
+      pushToast({ variant: "limit", title: dict.pocket.refreshFailedToast });
     }
   };
 
@@ -374,6 +390,13 @@ export function PocketPageView() {
             title: dict.toasts.weeklyCleared,
           });
         }}
+      />
+
+      <PocketPullConfirmDialog
+        conflict={liveSync.pendingPocketPull}
+        localAccountCount={state.accounts.length}
+        locale={locale}
+        onResolve={handleResolvePocketPull}
       />
     </div>
   );

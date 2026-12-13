@@ -17,6 +17,10 @@ export interface SyncSession extends SyncCredentials {
   pairedAt: string;
   /** ISO `AppStateV1.updatedAt` of the last state confirmed synced with the room. */
   lastSyncedStateUpdatedAt?: string | null;
+  /** Deterministic payload fingerprint of the last state confirmed synced with the room. */
+  lastSyncedFingerprint?: string | null;
+  /** Random 96-bit AES-GCM `iv` of the latest cloud snapshot applied or written by this browser. */
+  lastSyncedCloudIv?: string | null;
   /** Epoch milliseconds (`updatedAtMs`) of the latest cloud snapshot seen or written. */
   lastCloudUpdatedAtMs?: number | null;
   /** Epoch milliseconds when this device last successfully pushed data to the room. */

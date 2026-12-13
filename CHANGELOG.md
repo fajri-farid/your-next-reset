@@ -4,22 +4,38 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-13
+
+Jaga **Pocket** dan **Live Sync** agar tidak menimpa timer yang lebih baru dari perangkat lain.
+
+### Ditambahkan
+
+- **Pilihan Aman Saat Segarkan di Pocket**: Di **Pocket**, jika perangkat ini masih punya perubahan yang belum terkirim saat kamu menekan **Segarkan**, kini muncul pilihan **Ambil terbaru**, **Kirim layar ini**, atau **Batal** agar data tidak saling menimpa tanpa sengaja.
+
+### Diperbaiki
+
+- **Tombol Segarkan Khusus Ambil Data Terbaru**: Menekan **Segarkan** di **Pocket** kini hanya mengambil data terbaru dari ruang sync dan tidak lagi diam-diam mengirim data lama dari layar saat ini.
+- **Cek Data Terbaru Dulu Saat Buka Ulang**: Membuka ulang **Pocket** atau menyalakan kembali layar HP kini mengecek apakah ada pembaruan dari perangkat lain lebih dulu sebelum mengirim perubahan otomatis.
+- **Tetap Akurat Walau Jam HP & Laptop Selisih Detik**: **Live Sync** tetap sinkron meski jam HP dan komputer berbeda beberapa detik, menjaga jendela mini **Pocket** tetap selaras dengan tab utama, serta mendeteksi perubahan **Global Reset** dengan andal.
+
+[Bandingkan v0.5.0 dan v0.5.1](https://github.com/fajri-farid/your-next-reset/compare/v0.5.0...v0.5.1)
+
 ## [0.5.0] - 2026-12-13
 
-Record how much AI quota each account has left and see which account you can use next.
+Catat sisa kuota AI tiap akun dan lihat akun mana yang siap dipakai berikutnya saat estafet.
 
-### Added
+### Ditambahkan
 
-- Use the **% left** chip on an account card or in **Pocket** to record the short session and 7-day quota separately.
-- In **Set Time**, paste usage percentages and reset times together. The preview converts percentages used into percentages left before you save.
-- When an account runs low or hits a limit, Relay can suggest another account. If all accounts are on cooldown, it shows the earliest known unlock time.
+- **Catat Sisa Kuota Sesi & 7-Hari (`Sisa %`)**: Gunakan tombol **Sisa %** pada kartu akun atau di **Pocket** untuk mencatat persentase sisa kuota sesi pendek dan 7-hari secara terpisah.
+- **Tempel Persentase & Waktu Reset Sekaligus**: Di **Atur Jam**, tempel teks persentase pemakaian beserta waktu reset dari aplikasi AI. Pratinjau otomatis mengubah persentase *terpakai* (`% used`) menjadi *sisa kuota* sebelum kamu menyimpan.
+- **Saran Akun Estafet Berikutnya**: Saat kuota salah satu akun menipis atau kena limit, strip estafet menyarankan akun terbaik berikutnya. Jika semua akun sedang cooldown, ditampilkan waktu buka kembali paling awal yang diketahui.
 
-### Improved
+### Ditingkatkan
 
-- When both limits are exhausted, an account stays locked until both recover. **Today's Schedule** uses the weekly limit when planning the next session.
-- After a reset, old quota values disappear and you can record a fresh percentage. A weekly limit with no reset time stays marked as locked.
+- **Kunci Akun Mengikuti Batas Terlama**: Jika limit sesi dan limit mingguan sama-sama habis, akun tetap terkunci sampai keduanya pulih, dan **Jadwal Hari Ini** ikut memperhitungkan limit mingguan saat menyusun sesi berikutnya.
+- **Reset Kuota Lama Otomatis**: Setelah jendela reset selesai, catatan persentase kuota lama otomatis dibersihkan agar siap diisi ulang, sedangkan limit mingguan tanpa jam reset tetap ditandai terkunci.
 
-[Compare v0.4.0 and v0.5.0](https://github.com/fajri-farid/your-next-reset/compare/v0.4.0...v0.5.0)
+[Bandingkan v0.4.0 dan v0.5.0](https://github.com/fajri-farid/your-next-reset/compare/v0.4.0...v0.5.0)
 
 ## [0.4.0] - 2026-12-12
 
