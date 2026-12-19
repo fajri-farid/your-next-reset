@@ -11,10 +11,19 @@ export function registerAppServiceWorker(): Promise<ServiceWorkerRegistration | 
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     return Promise.resolve(null);
   }
-  registrationPromise ??= navigator.serviceWorker
-    .register(SERVICE_WORKER_URL, { scope: "/", updateViaCache: "none" })
-    .then(() => navigator.serviceWorker.ready)
-    .catch(() => null);
+  if (!registrationPromise) {
+    const pending = navigator.serviceWorker
+      .register(SERVICE_WORKER_URL, { scope: "/", updateViaCache: "none" })
+      .then(() => navigator.serviceWorker.ready)
+      .catch(() => {
+        // Clear failed registration cache so later user retries can succeed without a reload.
+        if (registrationPromise === pending) {
+          registrationPromise = null;
+        }
+        return null;
+      });
+    registrationPromise = pending;
+  }
   return registrationPromise;
 }
 

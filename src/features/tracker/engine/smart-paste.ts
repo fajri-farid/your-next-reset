@@ -1,3 +1,10 @@
+import {
+  buildDateInZone,
+  buildRelativeDayDateInZone,
+  extractTrailingTimezone,
+  getCalendarNowInZone,
+} from "./paste-timezone";
+
 export type ParsedResetScope = "short" | "weekly";
 
 export interface ParsedResetInput {
@@ -13,7 +20,6 @@ const MS_PER_MINUTE = 60 * 1000;
 const WEEKDAY_MAP: Record<string, number> = {
   sun: 0,
   sunday: 0,
-  min: 0,
   minggu: 0,
   mon: 1,
   monday: 1,
@@ -86,10 +92,7 @@ const MONTH_MAP: Record<string, number> = {
 const HIT_LIMIT_HINT_REGEX =
   /\b(?:reached\s+your\s+limit|limit\s+reached|hit\s+limit|usage\s+limit|rate\s+limit|cooldown|kena\s+limit|batas\s+tercapai)\b/i;
 
-function resolveHour24(
-  rawHour: number,
-  meridiem?: string,
-): number | null {
+function resolveHour24(rawHour: number, meridiem?: string): number | null {
   if (!Number.isInteger(rawHour)) return null;
   if (meridiem) {
     if (rawHour < 1 || rawHour > 12) return null;
@@ -101,13 +104,28 @@ function resolveHour24(
   return rawHour;
 }
 
+function parseLocalizedNumber(raw: string): number {
+  return Number(raw.replace(",", "."));
+}
+
+function getTrailingTimezone(fullText: string, match: RegExpMatchArray) {
+  const start = match.index ?? 0;
+  const end = start + match[0].length;
+  return extractTrailingTimezone(fullText.slice(end));
+}
+
+function formatMatchedWithTz(base: string, tzMatched: string | undefined): string {
+  return tzMatched ? `${base.trim()} ${tzMatched}` : base.trim();
+}
+
 /**
  * Parses natural-language reset messages pasted from AI apps (EN & ID) into a concrete Date.
  *
  * Precedence order avoids partial mis-parses:
- * 1. Weekday + clock time (e.g. `Resets Thu 10:00 AM`) -> `weekly`
- * 2. Relative duration (e.g. `3d 4h`, `2h 15m`, `45 min`) -> `weekly` if >= 24h else `short`
- * 3. Clock time only (e.g. `Resets at 4:00 PM`, `Reset jam 16:00`) -> `short`
+ * 0. Explicit calendar date or tomorrow/besok + optional clock & timezone -> `weekly` / `short`
+ * 1. Weekday + clock time (+ optional timezone, e.g. `Resets Thu 10:00 AM PST`) -> `weekly`
+ * 2. Relative duration (supports decimals, e.g. `1.5h`, `3d 4h`, `2h 15m`) -> `weekly` if >= 24h else `short`
+ * 3. Clock time only (+ optional timezone, e.g. `Resets at 4:00 PM UTC`) -> `short`
  *
  * Input length is capped at 500 characters to guard against ReDoS on untrusted pastes.
  */
@@ -121,7 +139,7 @@ export function parsePlatformResetText(
 
   const suggestHitLimit = HIT_LIMIT_HINT_REGEX.test(trimmed);
 
-  // 0a. Explicit calendar date + optional clock (e.g. "Dec 15 07:00", "15 Des 14.30", "Dec 15, 7:00 AM")
+  // 0a. Explicit calendar date + optional clock & timezone (e.g. "Dec 15 07:00 UTC", "15 Des 14.30 WIB")
   const monthNamesPattern =
     "jan(?:uary|uari)?|feb(?:ruary|ruari)?|mar(?:ch|et)?|apr(?:il)?|may|mei|jun(?:e|i)?|jul(?:y|i)?|aug(?:ust)?|agu(?:stus)?|sept?(?:ember)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|des(?:ember)?";
   const dayFirstRegex = new RegExp(
@@ -142,9 +160,7 @@ export function parsePlatformResetText(
     const yearNum = calMatch[3] ? Number(calMatch[3]) : null;
     const monthIdx = MONTH_MAP[monthKey];
     const hasClock = Boolean(calMatch[4]);
-    const hour24 = hasClock
-      ? resolveHour24(Number(calMatch[4]), calMatch[6])
-      : 0;
+    const hour24 = hasClock ? resolveHour24(Number(calMatch[4]), calMatch[6]) : 0;
     const minute = calMatch[5] ? Number(calMatch[5]) : 0;
 
     if (
@@ -155,26 +171,33 @@ export function parsePlatformResetText(
       minute >= 0 &&
       minute <= 59
     ) {
-      const targetYear = yearNum ?? now.getFullYear();
-      const candidate = new Date(targetYear, monthIdx, dayNum, hour24, minute, 0, 0);
-      if (
-        candidate.getMonth() === monthIdx &&
-        candidate.getDate() === dayNum
-      ) {
+      const tz = getTrailingTimezone(trimmed, calMatch);
+      const tzOffset = tz?.offsetMinutes ?? null;
+      const calNow = getCalendarNowInZone(now, tzOffset);
+      const targetYear = yearNum ?? calNow.year;
+      let candidate = buildDateInZone(
+        { year: targetYear, monthIdx, day: dayNum, hour24, minute },
+        tzOffset,
+      );
+      if (candidate) {
         if (!yearNum && candidate.getTime() <= now.getTime()) {
-          candidate.setFullYear(targetYear + 1);
+          candidate =
+            buildDateInZone(
+              { year: targetYear + 1, monthIdx, day: dayNum, hour24, minute },
+              tzOffset,
+            ) ?? candidate;
         }
         return {
           resetsAt: candidate,
           targetScope: "weekly",
           suggestHitLimit,
-          matchedText: calMatch[0].trim(),
+          matchedText: formatMatchedWithTz(calMatch[0], tz?.matchedText),
         };
       }
     }
   }
 
-  // 0b. Explicit "tomorrow" / "besok" + clock (e.g. "Besok 07:00", "Tomorrow 7:00 AM")
+  // 0b. Explicit "tomorrow" / "besok" + clock (+ optional timezone)
   const tomorrowMatch = trimmed.match(
     /\b(tomorrow|besok)\b(?:\s+at|\s+jam)?\s+(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?\b/i,
   );
@@ -182,9 +205,14 @@ export function parsePlatformResetText(
     const hour24 = resolveHour24(Number(tomorrowMatch[2]), tomorrowMatch[4]);
     const minute = tomorrowMatch[3] ? Number(tomorrowMatch[3]) : 0;
     if (hour24 !== null && minute >= 0 && minute <= 59) {
-      const candidate = new Date(now.getTime());
-      candidate.setDate(candidate.getDate() + 1);
-      candidate.setHours(hour24, minute, 0, 0);
+      const tz = getTrailingTimezone(trimmed, tomorrowMatch);
+      const candidate = buildRelativeDayDateInZone(
+        now,
+        1,
+        hour24,
+        minute,
+        tz?.offsetMinutes ?? null,
+      );
       return {
         resetsAt: candidate,
         targetScope:
@@ -192,12 +220,12 @@ export function parsePlatformResetText(
             ? "weekly"
             : "short",
         suggestHitLimit,
-        matchedText: tomorrowMatch[0].trim(),
+        matchedText: formatMatchedWithTz(tomorrowMatch[0], tz?.matchedText),
       };
     }
   }
 
-  // 1. Weekday + clock time (e.g. "Resets Thu 10:00 AM", "Reset Kam 14:00")
+  // 1. Weekday + clock time (+ optional timezone, e.g. "Resets Thu 10:00 AM PST")
   const weekdayMatch = trimmed.match(
     /\b(sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|minggu|senin|selasa|rabu|kamis|jumat|sabtu|sen|sel|rab|kam|jum|sab)\b(?:\s+at|\s+jam)?\s+(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?\b/i,
   );
@@ -208,35 +236,35 @@ export function parsePlatformResetText(
     const minute = weekdayMatch[3] ? Number(weekdayMatch[3]) : 0;
 
     if (targetDay !== undefined && hour24 !== null && minute >= 0 && minute <= 59) {
-      const candidate = new Date(now.getTime());
-      const dayDiff = (targetDay - now.getDay() + 7) % 7;
-      candidate.setDate(candidate.getDate() + dayDiff);
-      candidate.setHours(hour24, minute, 0, 0);
-
+      const tz = getTrailingTimezone(trimmed, weekdayMatch);
+      const tzOffset = tz?.offsetMinutes ?? null;
+      const calNow = getCalendarNowInZone(now, tzOffset);
+      const dayDiff = (targetDay - calNow.weekday + 7) % 7;
+      let candidate = buildRelativeDayDateInZone(now, dayDiff, hour24, minute, tzOffset);
       if (candidate.getTime() <= now.getTime()) {
-        candidate.setDate(candidate.getDate() + 7);
+        candidate = buildRelativeDayDateInZone(now, dayDiff + 7, hour24, minute, tzOffset);
       }
 
       return {
         resetsAt: candidate,
         targetScope: "weekly",
         suggestHitLimit,
-        matchedText: weekdayMatch[0],
+        matchedText: formatMatchedWithTz(weekdayMatch[0], tz?.matchedText),
       };
     }
   }
 
-  // 2. Relative duration (e.g. "3d 4h", "2 hr 14 min", "2h 15m", "45 min", "2j 15m")
-  const dayMatch = trimmed.match(/\b(\d+)\s*(?:d|day|days|hari)\b/i);
-  const hourMatch = trimmed.match(/\b(\d+)\s*(?:h|hr|hrs|hour|hours|j|jam)\b/i);
-  const minMatch = trimmed.match(/\b(\d+)\s*(?:m|min|mins|minute|minutes|mnt|menit)\b/i);
+  // 2. Relative duration (supports decimals like "1.5h", "1,5 jam", "3d 4h", "2h 15m", "45 min")
+  const dayMatch = trimmed.match(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:d|day|days|hari)\b/i);
+  const hourMatch = trimmed.match(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours|j|jam)\b/i);
+  const minMatch = trimmed.match(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:m|min|mins|minute|minutes|mnt|menit)\b/i);
   if (dayMatch || hourMatch || minMatch) {
-    const days = dayMatch ? Number(dayMatch[1]) : 0;
-    const hours = hourMatch ? Number(hourMatch[1]) : 0;
-    const minutes = minMatch ? Number(minMatch[1]) : 0;
-    const totalMinutes = days * 1440 + hours * 60 + minutes;
+    const days = dayMatch ? parseLocalizedNumber(dayMatch[1]) : 0;
+    const hours = hourMatch ? parseLocalizedNumber(hourMatch[1]) : 0;
+    const minutes = minMatch ? parseLocalizedNumber(minMatch[1]) : 0;
+    const totalMinutes = Math.round(days * 1440 + hours * 60 + minutes);
 
-    if (totalMinutes > 0 && totalMinutes <= 30 * 1440) {
+    if (Number.isFinite(totalMinutes) && totalMinutes > 0 && totalMinutes <= 30 * 1440) {
       const resetsAt = new Date(now.getTime() + totalMinutes * MS_PER_MINUTE);
       const targetScope: ParsedResetScope =
         days > 0 || totalMinutes >= 1440 ? "weekly" : "short";
@@ -253,7 +281,7 @@ export function parsePlatformResetText(
     }
   }
 
-  // 3. Clock time (12h with AM/PM or 24h HH:MM / HH.MM, e.g. "Resets at 4:00 PM", "Reset jam 16.00")
+  // 3. Clock time (+ optional timezone, e.g. "Resets at 4:00 PM UTC", "Reset jam 16.00 WIB")
   const clockMatch = trimmed.match(
     /\b(\d{1,2})[:.](\d{2})\s*(AM|PM)?\b|\b(\d{1,2})\s*(AM|PM)\b/i,
   );
@@ -264,17 +292,18 @@ export function parsePlatformResetText(
     const hour24 = resolveHour24(rawHour, meridiem);
 
     if (hour24 !== null && minute >= 0 && minute <= 59) {
-      const candidate = new Date(now.getTime());
-      candidate.setHours(hour24, minute, 0, 0);
+      const tz = getTrailingTimezone(trimmed, clockMatch);
+      const tzOffset = tz?.offsetMinutes ?? null;
+      let candidate = buildRelativeDayDateInZone(now, 0, hour24, minute, tzOffset);
       if (candidate.getTime() <= now.getTime()) {
-        candidate.setDate(candidate.getDate() + 1);
+        candidate = buildRelativeDayDateInZone(now, 1, hour24, minute, tzOffset);
       }
 
       return {
         resetsAt: candidate,
         targetScope: "short",
         suggestHitLimit,
-        matchedText: clockMatch[0].trim(),
+        matchedText: formatMatchedWithTz(clockMatch[0], tz?.matchedText),
       };
     }
   }

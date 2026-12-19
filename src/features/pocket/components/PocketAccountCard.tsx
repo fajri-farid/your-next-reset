@@ -92,7 +92,7 @@ export function PocketAccountCard({
   const tQ = dict.quota;
 
   const {
-    status, shortDerived, effectiveShort, shortQuota, weeklyQuota,
+    status, shortDerived, effectiveShort, effectiveWeekly, shortQuota, weeklyQuota,
     weeklyBlocked, effectiveUnlockAt, weeklyDerived,
   } = deriveAccountAvailability(account, globalResets, now);
   const activeBonuses = getActiveAccountBonusResets(account, now);
@@ -107,12 +107,15 @@ export function PocketAccountCard({
       ? `${activeBonusCount} ${tSpec.kindVoucher}`
       : `${activeBonusCount} ${tSpec.bonusButton}`;
 
-  const effectiveSourceLabel =
-    effectiveShort.source === "global"
+  const getEffectiveSourceLabel = (source: typeof effectiveShort.source) =>
+    source === "global"
       ? tSpec.sourceGlobal
-      : effectiveShort.source === "banked"
+      : source === "banked"
         ? tSpec.sourceBanked
         : tSpec.sourceVoucher;
+  const effectiveSourceLabel = getEffectiveSourceLabel(effectiveShort.source);
+  const displayWeeklyResetsAt =
+    effectiveWeekly.resetsAt ?? weeklyDerived.resetsAt;
 
   const blockedCountdown = weeklyBlocked && effectiveUnlockAt
     ? formatCountdown(+effectiveUnlockAt - +now)
@@ -250,9 +253,9 @@ export function PocketAccountCard({
           />
         ) : null}
 
-        {weeklyDerived?.resetsAt || weeklyQuota ? (
+        {displayWeeklyResetsAt || weeklyQuota ? (
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/65 pt-2 font-mono text-[11px] text-ink-muted">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex flex-wrap items-center gap-1.5">
               <span>{tAcc.weeklyHorizon}</span>
               {weeklyQuota ? (
                 <span
@@ -261,10 +264,15 @@ export function PocketAccountCard({
                   {weeklyQuota.remainingPct}% {tQ.leftSuffix}
                 </span>
               ) : null}
+              {effectiveWeekly.source !== "normal" && effectiveWeekly.resetsAt ? (
+                <span className="inline-flex h-4 items-center rounded-full border border-accent/40 bg-accent/10 px-1.5 font-mono text-[10px] font-semibold whitespace-nowrap text-accent">
+                  {getEffectiveSourceLabel(effectiveWeekly.source)}
+                </span>
+              ) : null}
             </span>
-            {weeklyDerived?.resetsAt ? (
+            {displayWeeklyResetsAt ? (
               <span className="font-semibold text-ink">
-                {formatWeekdayClock(weeklyDerived.resetsAt, locale)}
+                {formatWeekdayClock(displayWeeklyResetsAt, locale)}
               </span>
             ) : null}
           </div>

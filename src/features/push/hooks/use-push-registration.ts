@@ -8,6 +8,10 @@ import {
   type PushSupport,
 } from "@/lib/notifications/service-worker";
 import { getVapidPublicKey, isPushClientConfigured } from "@/lib/push/client/config";
+import {
+  clearPushRenewalContext,
+  writePushRenewalContext,
+} from "@/lib/push/client/label-mirror";
 import { registerPushSubscription, unregisterPushSubscription } from "@/lib/push/client/push-api";
 import {
   clearPushRegistration,
@@ -61,6 +65,15 @@ async function registerOnServer(
     endpoint: json.endpoint,
   };
   savePushRegistration(registration);
+  void writePushRenewalContext({
+    v: 1,
+    roomTag: identity.roomTag,
+    pushRoomKey: identity.pushRoomKey,
+    locale,
+    vapidPublicKey: getVapidPublicKey(),
+    subId: registration.subId,
+    subToken: registration.subToken,
+  });
   if (previous && (previous.roomTag !== registration.roomTag || previous.endpoint !== registration.endpoint)) {
     await unregisterPushSubscription(previous);
   }
@@ -108,6 +121,7 @@ export function usePushRegistration(input: {
       if (Notification.permission !== "granted") {
         await unregisterPushSubscription(stored);
         clearPushRegistration();
+        void clearPushRenewalContext();
         if (!cancelled) setRegistration(null);
         return;
       }
@@ -156,6 +170,7 @@ export function usePushRegistration(input: {
   const disable = useCallback(async (): Promise<void> => {
     const stored = loadPushRegistration() ?? registration;
     clearPushRegistration();
+    void clearPushRenewalContext();
     setRegistration(null);
     if (stored) await unregisterPushSubscription(stored);
     const worker = await registerAppServiceWorker();

@@ -111,8 +111,10 @@ export function AccountFormModal({
         },
         weeklyRule: {
           enabled: weeklyEnabled,
-          durationDays: 7,
-          triggerMode,
+          durationDays: editingAccount?.weeklyRule.durationDays ?? 7,
+          triggerMode: editingAccount
+            ? editingAccount.weeklyRule.triggerMode
+            : triggerMode,
         },
         workMode: editingAccount?.workMode ?? "relay",
         poolName: editingAccount?.poolName ?? null,

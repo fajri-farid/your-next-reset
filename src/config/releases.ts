@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.6.1";
+export const CURRENT_VERSION = "0.6.2";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,44 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.6.1",
+    version: "0.6.2",
     date: "2026-12-19",
     isLatest: true,
+    en: {
+      summary:
+        "Keep background alerts accurate from Pocket, make Smart Paste understand decimals and timezones, and fix weekly quota and notification edge cases.",
+      added: [
+        "Starting or editing timers from Pocket now updates your background Web Push schedule and notification labels automatically, even when the main tab is closed.",
+        "Smart Paste now supports decimal durations (such as 1.5h or 2.5d) and explicit timezone labels (such as UTC, PST, WIB, or UTC+7).",
+        "Background notifications now automatically renew when your browser rotates its push subscription in the background.",
+      ],
+      fixed: [
+        "Pocket cards now show the earlier effective weekly reset time when a Global Reset or Banked / Voucher applies.",
+        "Clearing a weekly remaining percentage from 0% now releases the weekly HIT LIMIT lock cleanly.",
+        "Editing an account name or URL no longer resets custom weekly reset durations back to 7 days.",
+        "Account names containing $ characters now appear verbatim in notifications, and failed notification setup can be retried without reloading the page.",
+      ],
+    },
+    id: {
+      summary:
+        "Jaga notifikasi tetap sinkron saat memakai Pocket, dukung angka desimal & zona waktu di Smart Paste, serta perbaiki beberapa celah kuota mingguan dan notifikasi.",
+      added: [
+        "Memulai atau mengubah timer dari Pocket kini otomatis memperbarui jadwal notifikasi Web Push dan label akun di perangkat, meski tab utama sedang ditutup.",
+        "Smart Paste kini mendukung durasi desimal (seperti 1.5h atau 1,5 jam) serta penanda zona waktu (seperti UTC, PST, WIB, atau UTC+7).",
+        "Notifikasi latar belakang kini otomatis diperbarui saat browser memutar ulang token push secara berkala.",
+      ],
+      fixed: [
+        "Kartu akun di Pocket kini ikut menampilkan waktu reset mingguan terdekat saat ada Global Reset atau Banked / Voucher yang aktif.",
+        "Menghapus sisa kuota mingguan dari 0% kini otomatis melepas kunci HIT LIMIT mingguan.",
+        "Mengubah nama atau tautan akun kini tidak lagi menimpa aturan durasi reset mingguan kustom kembali ke 7 hari.",
+        "Nama akun yang mengandung karakter $ kini tampil utuh di notifikasi, dan kegagalan awal saat mengaktifkan notifikasi bisa langsung dicoba ulang tanpa muat ulang halaman.",
+      ],
+    },
+  },
+  {
+    version: "0.6.1",
+    date: "2026-12-19",
+    isLatest: false,
     en: {
       summary:
         "Make YourNextReset feel lighter all day, steadier across synced devices, and cleaner when sharing links or recovering from page errors.",

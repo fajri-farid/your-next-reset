@@ -37,6 +37,9 @@ export function updateWindowQuotaState(
         const nextWeekly = { ...acc.state.weekly };
         if (remainingPct === null) {
           delete nextWeekly.quota;
+          if (syncHitLimit || options.clearHitLimit) {
+            nextWeekly.hitLimitAt = null;
+          }
         } else {
           const pct = clampRemainingPct(remainingPct);
           nextWeekly.quota = { remainingPct: pct, updatedAt: nowIso };

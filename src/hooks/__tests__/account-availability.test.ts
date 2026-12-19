@@ -87,6 +87,17 @@ describe("account availability across independent windows", () => {
     expect(parseSmartQuotaPaste("Resets in 2h", now, "weekly")?.short).toBeNull();
   });
 
+  it("releases weekly HIT_LIMIT lock when clearing weekly remaining percentage", () => {
+    const locked = updateWindowQuotaState(base, a, "weekly", 0, { now });
+    expect(deriveAccountAvailability(locked.accounts[0], [], now).status).toBe("HIT_LIMIT");
+
+    const cleared = updateWindowQuotaState(locked, a, "weekly", null, { now });
+    const view = deriveAccountAvailability(cleared.accounts[0], [], now);
+    expect(view.weeklyQuota).toBeNull();
+    expect(view.weeklyBlocked).toBe(false);
+    expect(view.status).toBe("READY");
+  });
+
   it.each(["99.5% used", "99,5% terpakai"])("converts before rounding %s", (text) => {
     expect(parseSmartQuotaPaste(text, now)?.short).toMatchObject({
       remainingPct: 1, convertedFromUsedPct: 99.5,

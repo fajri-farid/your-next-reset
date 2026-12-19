@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { PocketLiveContent } from "@/features/pocket/components/PocketLiveContent";
 import { PocketPullConfirmDialog } from "@/features/pocket/components/PocketPullConfirmDialog";
 import { useWakeLock } from "@/features/pocket/hooks/use-wake-lock";
+import { useAlertsToggle } from "@/features/push/hooks/use-alerts-toggle";
 import { LiveTabTitle } from "@/features/tracker/components/LiveTabTitle";
 import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
 import { useAccountActions } from "@/features/tracker/hooks/use-account-actions";
@@ -57,6 +58,15 @@ export function PocketPageView() {
     hydrated,
     replaceState,
     onRemoteUpdate: handleRemoteSyncUpdate,
+  });
+
+  // Keep background Web Push schedules, IndexedDB label mirror, and in-tab alerts
+  // synchronized when timers are started or edited directly from `/pocket`.
+  useAlertsToggle({
+    state,
+    hydrated,
+    session: liveSync.session,
+    pushToast,
   });
 
   const actions = useAccountActions({
