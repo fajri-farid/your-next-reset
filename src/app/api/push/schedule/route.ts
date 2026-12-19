@@ -1,6 +1,6 @@
-import { limitPushRequests } from "@/lib/push/server/request-limit";
 import { parseScheduleRequest } from "@/lib/push/contract";
-import { jsonResponse, readJsonBody } from "@/lib/push/server/http";
+import { jsonResponse, logPushRouteError, readJsonBody } from "@/lib/push/server/http";
+import { getCallerRateLimitKey, limitPushRequests } from "@/lib/push/server/request-limit";
 import { getPushRuntime, pushUnavailableResponse } from "@/lib/push/server/runtime";
 import { uploadRoomSchedule } from "@/lib/push/server/schedule-service";
 
@@ -8,13 +8,13 @@ import { uploadRoomSchedule } from "@/lib/push/server/schedule-service";
 export async function PUT(request: Request): Promise<Response> {
   const runtime = getPushRuntime();
   if (!runtime) return pushUnavailableResponse();
+  const limited = limitPushRequests("PUT", Date.now(), getCallerRateLimitKey(request));
+  if (limited) return limited;
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
   const now = new Date();
   const input = parseScheduleRequest(body.json, now);
   if (!input) return jsonResponse(400, { error: "invalid_request" });
-  const limited = limitPushRequests("PUT");
-  if (limited) return limited;
 
   try {
     const result = await uploadRoomSchedule(
@@ -23,7 +23,8 @@ export async function PUT(request: Request): Promise<Response> {
       now.getTime(),
     );
     return jsonResponse(result.status, result.body);
-  } catch {
+  } catch (error) {
+    logPushRouteError("schedule:PUT", error);
     return jsonResponse(500, { error: "schedule_failed" });
   }
 }

@@ -63,16 +63,31 @@ function createFakeAdminFirestore() {
     col: string,
     filters: Array<{ field: string; op: string; value: unknown }> = [],
     maxCount = Infinity,
+    sortById = false,
+    afterId?: string,
   ) => ({
     where(field: string, op: string, value: unknown) {
-      return makeQuery(col, [...filters, { field, op, value }], maxCount);
+      return makeQuery(col, [...filters, { field, op, value }], maxCount, sortById, afterId);
+    },
+    orderBy() {
+      return makeQuery(col, filters, maxCount, true, afterId);
+    },
+    startAfter(cursor: string) {
+      return makeQuery(col, filters, maxCount, sortById, cursor);
     },
     limit(count: number) {
-      return makeQuery(col, filters, count);
+      return makeQuery(col, filters, count, sortById, afterId);
     },
     async get() {
       const docs: DocSnap[] = [];
-      for (const [id, data] of getCol(col).entries()) {
+      let entries = [...getCol(col).entries()];
+      if (sortById) {
+        entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      }
+      if (afterId !== undefined) {
+        entries = entries.filter(([id]) => id > afterId);
+      }
+      for (const [id, data] of entries) {
         const match = filters.every(({ field, op, value }) => {
           const left = data[field];
           const normLeft =
@@ -107,6 +122,7 @@ function createFakeAdminFirestore() {
         doc: (id: string) => makeDocRef(name, id),
         where: (field: string, op: string, value: unknown) =>
           makeQuery(name, [{ field, op, value }]),
+        orderBy: () => makeQuery(name, [], Infinity, true),
         limit: (count: number) => makeQuery(name, [], count),
       };
     },
@@ -153,6 +169,9 @@ vi.mock("firebase-admin/app", () => ({
   initializeApp: vi.fn(() => ({ name: "nextreset-push-admin" })),
 }));
 vi.mock("firebase-admin/firestore", () => ({
+  FieldPath: {
+    documentId: () => "__name__",
+  },
   getFirestore: vi.fn(() => activeFake.db),
   Timestamp: {
     fromDate: (d: Date) => ({ millis: d.getTime() }),
@@ -217,6 +236,14 @@ describe("createFirestorePushRepository", () => {
     const listed = await repo.listRooms(10);
     expect(listed).toHaveLength(1);
     expect(listed[0]?.roomTag).toBe("room-1");
+
+    // Verify deterministic cursor pagination across multiple rooms.
+    await repo.getOrCreateRoom("room-3", "auth-3", 1000);
+    await repo.getOrCreateRoom("room-2", "auth-2", 1000);
+    const page1 = await repo.listRooms(2);
+    expect(page1.map((item) => item.roomTag)).toEqual(["room-1", "room-2"]);
+    const page2 = await repo.listRooms(2, page1[1]?.roomTag);
+    expect(page2.map((item) => item.roomTag)).toEqual(["room-3"]);
   });
 
   it("deduplicates endpoints, enforces room cap, and updates room timestamp in replaceSubscription", async () => {
@@ -289,15 +316,27 @@ describe("createFirestorePushRepository", () => {
     expect(await repo.deleteIdleRoom("room-idle", 5000)).toBe(true);
     expect(await repo.getRoom("room-idle")).toBeNull();
 
-    // Seed expired and live syncRooms directly to test deleteExpiredSyncRooms.
+    // Seed expired and live syncRooms + companion syncRoomAuth docs to test deleteExpiredSyncRooms.
     await activeFake.db.collection("syncRooms").doc("old-sync").set({
+      expiresAt: { millis: 1000 },
+    });
+    await activeFake.db.collection("syncRoomAuth").doc("old-sync").set({
+      writeHash: "h1",
+      lastIv: "iv1",
       expiresAt: { millis: 1000 },
     });
     await activeFake.db.collection("syncRooms").doc("fresh-sync").set({
       expiresAt: { millis: 9000 },
     });
+    await activeFake.db.collection("syncRoomAuth").doc("fresh-sync").set({
+      writeHash: "h2",
+      lastIv: "iv2",
+      expiresAt: { millis: 9000 },
+    });
     expect(await repo.deleteExpiredSyncRooms(new Date(5000), 10)).toBe(1);
     expect((await activeFake.db.collection("syncRooms").doc("old-sync").get()).exists).toBe(false);
+    expect((await activeFake.db.collection("syncRoomAuth").doc("old-sync").get()).exists).toBe(false);
     expect((await activeFake.db.collection("syncRooms").doc("fresh-sync").get()).exists).toBe(true);
+    expect((await activeFake.db.collection("syncRoomAuth").doc("fresh-sync").get()).exists).toBe(true);
   });
 });

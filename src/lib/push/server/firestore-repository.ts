@@ -1,13 +1,14 @@
 import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { Timestamp, getFirestore, type Firestore } from "firebase-admin/firestore";
+import { FieldPath, Timestamp, getFirestore, type Firestore } from "firebase-admin/firestore";
 import type { PushServerConfig } from "./config";
 import type { PushRepository, PushRoomRecord, PushSubscriptionRecord } from "./types";
 
 const ROOMS = "pushRooms";
 const SUBSCRIPTIONS = "pushSubscriptions";
-/** Existing Live Sync collection, only touched by the optional expired-room cleanup. */
+/** Existing Live Sync collections, only touched by the optional expired-room cleanup. */
 const SYNC_ROOMS = "syncRooms";
+const SYNC_ROOM_AUTH = "syncRoomAuth";
 const ADMIN_APP_NAME = "nextreset-push-admin";
 
 function getAdminDb(config: PushServerConfig["firebase"]): Firestore {
@@ -28,20 +29,13 @@ function getAdminDb(config: PushServerConfig["firebase"]): Firestore {
   return getFirestore(app);
 }
 
-async function deleteQueryBatch(db: Firestore, docs: FirebaseFirestore.QueryDocumentSnapshot[]) {
-  if (docs.length === 0) return 0;
-  const batch = db.batch();
-  for (const doc of docs) batch.delete(doc.ref);
-  await batch.commit();
-  return docs.length;
-}
-
 /**
  * Firestore implementation of `PushRepository` using the Admin SDK. Firestore Security
  * Rules deny all client access to these collections, so only this server code reads them.
  */
 export function createFirestorePushRepository(config: PushServerConfig["firebase"]): PushRepository {
   const db = getAdminDb(config);
+  const checkpoint = db.collection("pushMaintenance").doc("daily");
   const rooms = db.collection(ROOMS);
   const subscriptions = db.collection(SUBSCRIPTIONS);
 
@@ -92,8 +86,21 @@ export function createFirestorePushRepository(config: PushServerConfig["firebase
       });
     },
 
-    async listRooms(limit) {
-      const snap = await rooms.limit(limit).get();
+    async readMaintenanceCursor() {
+      const tag = (await checkpoint.get()).get("afterRoomTag");
+      return typeof tag === "string" ? tag : undefined;
+    },
+
+    async saveMaintenanceCursor(afterRoomTag) {
+      await checkpoint.set({ afterRoomTag });
+    },
+
+    async listRooms(limit, afterRoomTag) {
+      let query = rooms.orderBy(FieldPath.documentId()).limit(limit);
+      if (afterRoomTag) {
+        query = query.startAfter(afterRoomTag);
+      }
+      const snap = await query.get();
       return snap.docs.map((doc) => ({ roomTag: doc.id, room: doc.data() as PushRoomRecord }));
     },
 
@@ -131,17 +138,34 @@ export function createFirestorePushRepository(config: PushServerConfig["firebase
     },
 
     async deleteStaleSubscriptions(beforeMs, limit) {
-      const snap = await subscriptions.where("lastSeenAtMs", "<", beforeMs).limit(limit).get();
-      return deleteQueryBatch(db, snap.docs);
+      // Query and delete under the same transaction so a heartbeat cannot be lost.
+      return db.runTransaction(async (tx) => {
+        const query = subscriptions.where("lastSeenAtMs", "<", beforeMs).limit(Math.min(limit, 400));
+        const snap = await tx.get(query);
+        for (const doc of snap.docs) tx.delete(doc.ref);
+        return snap.size;
+      });
     },
 
     async deleteExpiredSyncRooms(before, limit) {
-      const snap = await db
-        .collection(SYNC_ROOMS)
-        .where("expiresAt", "<", Timestamp.fromDate(before))
-        .limit(limit)
-        .get();
-      return deleteQueryBatch(db, snap.docs);
+      // Keep room and auth together, and recheck expiry on transaction retries.
+      let deleted = 0;
+      while (deleted < limit) {
+        const size = Math.min(200, limit - deleted);
+        const count = await db.runTransaction(async (tx) => {
+          const query = db.collection(SYNC_ROOMS)
+            .where("expiresAt", "<", Timestamp.fromDate(before)).limit(size);
+          const snap = await tx.get(query);
+          for (const doc of snap.docs) {
+            tx.delete(doc.ref);
+            tx.delete(db.collection(SYNC_ROOM_AUTH).doc(doc.id));
+          }
+          return snap.size;
+        });
+        deleted += count;
+        if (count < size) break;
+      }
+      return deleted;
     },
   };
 }

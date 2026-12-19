@@ -219,4 +219,62 @@ describe("daily maintenance", () => {
     expect(idle.roomsDeleted).toBe(1);
     expect(rooms.size).toBe(0);
   });
+
+  it("paginates past a single page limit using cursors so trailing rooms are never starved", async () => {
+    const { repo } = createMemoryRepo();
+    const fake = createFakeScheduler();
+    const tags = ["A", "B", "C", "D", "E"].map((ch) => ch.repeat(43));
+
+    for (const roomTag of tags) {
+      await subscribeDevice(repo, { ...subscribeInput(`https://web.push.apple.com/${roomTag}`), roomTag }, NOW);
+      await uploadRoomSchedule(
+        { repo, scheduler: fake.scheduler },
+        { ...scheduleInput([notice(PUBLISH_WINDOW_MS + HOUR)]), roomTag },
+        NOW,
+      );
+    }
+
+    const summary = await runDailyMaintenance(
+      { repo, scheduler: fake.scheduler, cleanupSyncRooms: false, pageSize: 2, maxRooms: 3 },
+      NOW + 2 * DAY,
+    );
+    expect(summary.roomsScanned).toBe(3);
+    expect(summary.noticesPublished).toBe(3);
+    expect(await repo.readMaintenanceCursor()).toBe(tags[2]);
+    const next = await runDailyMaintenance(
+      { repo, scheduler: fake.scheduler, cleanupSyncRooms: false, pageSize: 2, maxRooms: 3 },
+      NOW + 3 * DAY,
+    );
+    expect(next.roomsScanned).toBe(3);
+    expect(next.noticesPublished).toBe(2);
+    expect(await repo.readMaintenanceCursor()).toBe(tags[0]);
+  });
+
+  it("does not inflate noticesPruned or publish stale notices on a concurrent version conflict", async () => {
+    const { repo } = createMemoryRepo();
+    const fake = createFakeScheduler();
+    await subscribeDevice(repo, subscribeInput(), NOW);
+    await uploadRoomSchedule(
+      { repo, scheduler: fake.scheduler },
+      scheduleInput([notice(HOUR), notice(PUBLISH_WINDOW_MS + HOUR)]),
+      NOW,
+    );
+
+    const conflictingRepo = {
+      ...repo,
+      async updateRoom() {
+        // Simulate another schedule upload bumping `scheduleVersion` mid-maintenance.
+        return null;
+      },
+    };
+    const beforePublished = fake.published.length;
+    const summary = await runDailyMaintenance(
+      { repo: conflictingRepo, scheduler: fake.scheduler, cleanupSyncRooms: false },
+      NOW + 2 * DAY,
+    );
+    expect(summary.roomsScanned).toBe(1);
+    expect(summary.noticesPruned).toBe(0);
+    expect(summary.noticesPublished).toBe(0);
+    expect(fake.published).toHaveLength(beforePublished);
+  });
 });

@@ -45,10 +45,14 @@ Also choose a contact for `VAPID_SUBJECT`: your site URL (`https://yourdomain.co
 
 ## 3. Add Firestore Rules for Push Data
 
-Push data is read and written only by the server (Firebase Admin). Block all browser access to the two new collections by adding these blocks next to your existing `syncRooms` rules, then click **Publish**:
+Push data is read and written only by the server (Firebase Admin). The full ruleset in [`firestore.rules`](../firestore.rules) already blocks all browser access to these collections. If you maintain custom rules, add these blocks next to your `syncRooms` rules and click **Publish**:
 
 ```javascript
     match /pushRooms/{roomTag} {
+      allow read, write: if false;
+    }
+
+    match /pushMaintenance/{job} {
       allow read, write: if false;
     }
 
@@ -94,9 +98,11 @@ Under **Project Settings → Environment Variables** (Production), add:
 | `VAPID_PRIVATE_KEY` | Private VAPID key |
 | `VAPID_SUBJECT` | `https://yourdomain.com` or `mailto:you@yourdomain.com` |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | From step 5 |
+| `QSTASH_URL` | Optional. Regional QStash URL shown in step 5 if not default |
 | `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | From step 4 |
 | `CRON_SECRET` | A random string of at least 16 characters |
 | `PUSH_PUBLIC_BASE_URL` | Optional. Your production origin, e.g. `https://yourdomain.com` |
+| `PUSH_CLEANUP_SYNC_ROOMS` | Optional. Set to `1` to delete expired Live Sync rooms during daily maintenance |
 
 Then redeploy. `vercel.json` already defines one daily cron (`/api/push/cleanup`); Vercel sends `CRON_SECRET` with it automatically.
 
@@ -127,4 +133,8 @@ iOS requirements: iOS 16.4 or later, opened from the Home Screen icon. Focus mod
 
 ## Cleaning Up Expired Live Sync Rooms
 
-Firestore TTL deletes require billing, so on the free Spark Plan expired `syncRooms` documents may stay. Set `PUSH_CLEANUP_SYNC_ROOMS=1` to let the daily maintenance job delete up to 300 expired rooms per day.
+Firestore TTL deletes require billing, so on the free Spark Plan expired `syncRooms` and `syncRoomAuth` documents may stay. Set `PUSH_CLEANUP_SYNC_ROOMS=1` to let the daily maintenance job delete up to 300 expired rooms (and their companion auth docs) per day.
+
+## Operations
+
+Configure your proxy to overwrite client IP headers. Limits apply per IP and per instance. Cron processes up to 1,500 rooms per run and saves progress in `pushMaintenance/daily`. Only 404 and 410 remove subscriptions. For 400, 401, or 403, check the payload and VAPID configuration.

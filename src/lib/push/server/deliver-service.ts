@@ -26,7 +26,7 @@ export function buildPushPayload(notice: StoredNotice): PushPayload {
  *
  * - Version or already-sent mismatches answer `200` without sending, so stale messages
  *   left over from an older schedule never notify and are never retried.
- * - Subscriptions rejected by the push service (`404`/`410`) are deleted.
+ * - Subscriptions permanently rejected by the push service (`404`/`410`) are deleted.
  * - A short transactional lease guards concurrent callbacks. Persist successes so
  *   a retry after partial failure only targets devices that missed the alert.
  */

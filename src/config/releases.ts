@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.6.2";
+export const CURRENT_VERSION = "0.6.3";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,40 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.6.2",
+    version: "0.6.3",
     date: "2026-12-19",
     isLatest: true,
+    en: {
+      summary:
+        "Stronger browser and Live Sync security, more reliable background notification scheduling at scale, and patched framework dependencies.",
+      added: [
+        "Added Content Security Policy (CSP) and HTTPS Strict Transport Security (HSTS) headers to help protect browser-stored Live Sync keys and notification tokens.",
+        "Published official Firestore security rules in the repository so Live Sync write authorization stays private and each save sets a 90-day expiry with one day of clock tolerance.",
+      ],
+      improved: [
+        "Background notification scheduling now batches large alert lists cleanly, scales daily housekeeping across more rooms, and clears permanently invalid device subscriptions immediately.",
+        "Per-caller rate limiting and strict request validation keep background alert endpoints responsive even if one client sends heavy traffic.",
+        "Updated Next.js and Tailwind CSS to their latest patch releases alongside zero high-severity dependency advisories.",
+      ],
+    },
+    id: {
+      summary:
+        "Perkuat keamanan browser & Live Sync, tingkatkan keandalan penjadwalan notifikasi latar belakang saat pemakaian ramai, dan perbarui patch framework.",
+      added: [
+        "Menambahkan header Content Security Policy (CSP) dan Strict Transport Security (HSTS) untuk melindungi kunci Live Sync serta token notifikasi yang tersimpan di browser.",
+        "Menyertakan file aturan keamanan Firestore resmi di repository agar otorisasi tulis Live Sync tidak terbaca publik dan setiap penyimpanan menetapkan masa berlaku 90 hari dengan toleransi selisih jam satu hari.",
+      ],
+      improved: [
+        "Penjadwalan notifikasi latar belakang kini memecah antrean besar dengan rapi, menjangkau lebih banyak room saat pemeliharaan harian, dan langsung membersihkan langganan perangkat yang sudah tidak valid.",
+        "Pembatasan trafik per alamat IP dan validasi permintaan yang lebih ketat menjaga layanan notifikasi tetap lancar walau ada satu pengguna yang mengirim banyak permintaan sekaligus.",
+        "Memperbarui Next.js dan Tailwind CSS ke versi patch terbaru dengan nol celah keamanan berisiko tinggi.",
+      ],
+    },
+  },
+  {
+    version: "0.6.2",
+    date: "2026-12-19",
+    isLatest: false,
     en: {
       summary:
         "Keep background alerts accurate from Pocket, make Smart Paste understand decimals and timezones, and fix weekly quota and notification edge cases.",

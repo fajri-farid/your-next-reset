@@ -45,66 +45,9 @@ Anonymous Auth runs silently in the background with no login prompt. It lets Fir
 1. In the left sidebar, go to **Build → Firestore Database** and click **Create database**.
 2. Choose the region closest to you (for example `asia-southeast1` or `us-central1`).
 3. Choose **Start in production mode** and click **Create**.
-4. Open the **Rules** tab, replace the default rules with the block below, and click **Publish**:
+4. Open **Rules**, paste [firestore.rules](../firestore.rules), then click **Publish**. When upgrading, deploy the app first, promptly publish the rules and reload older tabs.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /syncRooms/{roomId} {
-      // Prevent listing or scraping all rooms
-      allow list: if false;
-
-      // Require an Anonymous Auth session and a valid roomId length
-      allow get: if request.auth != null
-        && roomId.size() >= 16
-        && roomId.size() <= 64;
-
-      // Create a room with strict schema checks and a 64 KB size cap
-      allow create: if request.auth != null
-        && roomId.size() >= 16
-        && roomId.size() <= 64
-        && isValidRoomPayload(request.resource.data);
-
-      // Only accept updates carrying the matching writeHash
-      allow update: if request.auth != null
-        && isValidRoomPayload(request.resource.data)
-        && request.resource.data.writeHash == resource.data.writeHash;
-
-      // Cleanup is handled automatically by Firestore TTL (expiresAt)
-      allow delete: if false;
-    }
-
-    function isValidRoomPayload(data) {
-      return data.keys().hasOnly([
-          'schemaVersion',
-          'ciphertext',
-          'iv',
-          'writeHash',
-          'updatedAtMs',
-          'updatedByDeviceId',
-          'expiresAt'
-        ])
-        && data.schemaVersion == 1
-        && data.ciphertext is string
-        && data.ciphertext.size() > 0
-        && data.ciphertext.size() <= 65536
-        && data.iv is string
-        && data.iv.size() >= 12
-        && data.iv.size() <= 32
-        && data.writeHash is string
-        && data.writeHash.size() >= 32
-        && data.writeHash.size() <= 128
-        && data.updatedAtMs is int
-        && data.updatedByDeviceId is string
-        && data.updatedByDeviceId.size() >= 8
-        && data.updatedByDeviceId.size() <= 64
-        && data.expiresAt is timestamp
-        && data.expiresAt > request.time;
-    }
-  }
-}
-```
+Legacy single-document rules still work and expose `writeHash`. After publishing the new rules, the next save moves authorization to `syncRoomAuth`. Create a new room if a legacy ID leaked because migration cannot revoke copied hashes. Saves set a 90-day expiry with a 91-day ceiling for clock differences.
 
 ---
 
@@ -114,10 +57,10 @@ So abandoned rooms do not pile up in Firestore:
 
 1. Inside **Firestore Database**, open the **Time-to-live (TTL)** tab.
 2. Click **Create policy**.
-3. Fill in:
-   - **Collection group:** `syncRooms`
-   - **Timestamp field:** `expiresAt`
-4. Click **Create**.
+3. Create two policies (one per collection):
+   - **Collection group:** `syncRooms` — **Timestamp field:** `expiresAt`
+   - **Collection group:** `syncRoomAuth` — **Timestamp field:** `expiresAt`
+4. Click **Create** for each policy.
 
 Every time a paired device writes an update, the app automatically extends `expiresAt` by another 90 days.
 

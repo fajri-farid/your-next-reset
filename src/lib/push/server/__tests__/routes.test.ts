@@ -6,7 +6,11 @@ import { PUT } from "@/app/api/push/schedule/route";
 import { DELETE, POST } from "@/app/api/push/subscribe/route";
 import { randomToken, sha256Base64Url } from "../hash";
 import { createQStashScheduler } from "../qstash-scheduler";
-import { limitPushRequests } from "../request-limit";
+import {
+  getCallerRateLimitKey,
+  limitPushRequests,
+  resetPushRateLimits,
+} from "../request-limit";
 import { getPushRuntime } from "../runtime";
 import { createFakeSender, createMemoryRepo } from "./fakes";
 
@@ -58,16 +62,78 @@ function jsonReq(url: string, method: string, data: unknown) {
 }
 
 afterEach(() => {
+  resetPushRateLimits();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("push API routes", () => {
-  it("bounds bursts separately per method and releases the limit the next minute", () => {
-    for (let i = 0; i < 30; i++) expect(limitPushRequests("POST", 0)).toBeNull();
-    expect(limitPushRequests("POST", 1000)?.status).toBe(429);
-    expect(limitPushRequests("DELETE", 1000)).toBeNull();
-    expect(limitPushRequests("POST", 60000)).toBeNull();
+  it("bounds bursts per caller without blocking other callers and resets the next minute", () => {
+    for (let i = 0; i < 30; i++) expect(limitPushRequests("POST", 0, "caller-a")).toBeNull();
+    expect(limitPushRequests("POST", 1000, "caller-a")?.status).toBe(429);
+    // An unrelated caller on the same instance must remain unaffected.
+    expect(limitPushRequests("POST", 1000, "caller-b")).toBeNull();
+    expect(limitPushRequests("DELETE", 1000, "caller-a")).toBeNull();
+    expect(limitPushRequests("POST", 60000, "caller-a")).toBeNull();
+  });
+
+  it("hashes proxy IPs into privacy-preserving caller keys and enforces rate limit before body parsing", async () => {
+    const reqA = new Request("https://nextreset.test/api/push/subscribe", {
+      method: "POST",
+      headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
+    });
+    const reqB = new Request("https://nextreset.test/api/push/subscribe", {
+      method: "POST",
+      headers: { "x-forwarded-for": "198.51.100.20" },
+    });
+    const keyA = getCallerRateLimitKey(reqA);
+    const keyB = getCallerRateLimitKey(reqB);
+    const caller = (ip: string) => getCallerRateLimitKey(new Request(reqA.url, {
+      headers: { "x-forwarded-for": ip },
+    }));
+    expect(caller("invalid")).toBe("anonymous");
+    expect(caller("2001:db8::1")).toBe(caller("2001:0DB8:0:0:0:0:0:1"));
+    expect(keyA).not.toBe(keyB);
+    expect(keyA).not.toContain("203.0.113.10");
+
+    const { repo } = createMemoryRepo();
+    const { sender } = createFakeSender();
+    const config = createTestConfig();
+    vi.mocked(getPushRuntime).mockReturnValue({
+      repo,
+      sender,
+      config,
+      scheduler: createQStashScheduler(config),
+    });
+
+    // Exhaust caller A's POST burst window; caller A's next non-JSON request should hit
+    // 429 BEFORE Content-Type / body parsing (415), while caller B still gets 415.
+    for (let i = 0; i < 30; i++) {
+      expect(limitPushRequests("POST", Date.now(), keyA)).toBeNull();
+    }
+    const blockedA = await POST(
+      new Request(config.publicBaseUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain",
+          "x-forwarded-for": "203.0.113.10",
+        },
+        body: "not-json",
+      }),
+    );
+    expect(blockedA.status).toBe(429);
+
+    const allowedB = await POST(
+      new Request(config.publicBaseUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain",
+          "x-forwarded-for": "198.51.100.20",
+        },
+        body: "not-json",
+      }),
+    );
+    expect(allowedB.status).toBe(415);
   });
 
   it("returns 503 push_not_configured across all 4 routes when push runtime is absent", async () => {
@@ -140,7 +206,8 @@ describe("push API routes", () => {
     expect(await res.json()).toEqual({ outcome: "ignored" });
   });
 
-  it("returns 500 error codes cleanly when repository calls throw", async () => {
+  it("returns 500 error codes cleanly and logs sanitized diagnostics when repository calls throw", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { repo } = createMemoryRepo();
     const { sender } = createFakeSender();
     const config = createTestConfig();
@@ -235,6 +302,9 @@ describe("push API routes", () => {
     );
     expect(cronRes.status).toBe(500);
     expect(await cronRes.json()).toEqual({ error: "maintenance_failed" });
+    expect(errorSpy).toHaveBeenCalledTimes(5);
+    expect(String(errorSpy.mock.calls[0]?.[0])).toContain("[push:subscribe:POST]");
+    expect(String(errorSpy.mock.calls[4]?.[0])).toContain("[push:cleanup:GET]");
   });
 
   /** Exercise SDK serialization and signature verification without outbound traffic. */
