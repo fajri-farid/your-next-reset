@@ -13,15 +13,24 @@ interface FakeClient {
 
 function bootServiceWorker(options: {
   mirror?: unknown;
+  renewal?: unknown;
   idbFails?: boolean;
   windows?: FakeClient[];
+  fetchMock?: ReturnType<typeof vi.fn>;
+  subscribeMock?: ReturnType<typeof vi.fn>;
 } = {}) {
   const listeners = new Map<string, (event: unknown) => void>();
+  const kvStore = new Map<string, unknown>();
+  if (options.mirror !== undefined) kvStore.set("mirror", options.mirror);
+  if (options.renewal !== undefined) kvStore.set("renewal", options.renewal);
+
   const skipWaiting = vi.fn();
   const claim = vi.fn(async () => undefined);
   const showNotification = vi.fn(async () => undefined);
   const openWindow = vi.fn(async () => undefined);
   const windows = options.windows ?? [];
+  const fetchMock = options.fetchMock ?? vi.fn(async () => new Response("{}", { status: 200 }));
+  const subscribeMock = options.subscribeMock ?? vi.fn();
 
   const indexedDB = {
     open: vi.fn(() => {
@@ -32,18 +41,26 @@ function bootServiceWorker(options: {
           objectStoreNames: { contains: () => true },
           createObjectStore: vi.fn(),
           close: vi.fn(),
-          transaction: () => ({
-            objectStore: () => ({
-              get: () => {
+          transaction: () => {
+            const tx: Record<string, unknown> = {};
+            tx.objectStore = () => ({
+              get: (key: string) => {
                 const getReq: Record<string, unknown> = {};
                 queueMicrotask(() => {
-                  getReq.result = options.mirror;
+                  getReq.result = kvStore.get(key);
                   (getReq.onsuccess as (() => void) | undefined)?.();
                 });
                 return getReq;
               },
-            }),
-          }),
+              put: (value: unknown, key: string) => {
+                kvStore.set(key, value);
+                queueMicrotask(() => {
+                  (tx.oncomplete as (() => void) | undefined)?.();
+                });
+              },
+            });
+            return tx;
+          },
         };
         req.result = db;
         (req.onsuccess as (() => void) | undefined)?.();
@@ -60,7 +77,10 @@ function bootServiceWorker(options: {
       matchAll: vi.fn(async () => windows),
       openWindow,
     },
-    registration: { showNotification },
+    registration: {
+      showNotification,
+      pushManager: { subscribe: subscribeMock },
+    },
     addEventListener: (type: string, handler: (event: unknown) => void) => {
       listeners.set(type, handler);
     },
@@ -69,6 +89,9 @@ function bootServiceWorker(options: {
   vm.runInNewContext(SW_SOURCE, {
     self: selfObj,
     indexedDB,
+    fetch: fetchMock,
+    atob,
+    Uint8Array,
     URL,
     Promise,
     Object,
@@ -87,7 +110,16 @@ function bootServiceWorker(options: {
     await Promise.all(promises);
   };
 
-  return { dispatch, skipWaiting, claim, showNotification, openWindow };
+  return {
+    dispatch,
+    skipWaiting,
+    claim,
+    showNotification,
+    openWindow,
+    fetchMock,
+    subscribeMock,
+    kvStore,
+  };
 }
 
 describe("public/sw.js", () => {
@@ -100,7 +132,7 @@ describe("public/sw.js", () => {
     expect(sw.claim).toHaveBeenCalledTimes(1);
   });
 
-  it("renders single and multi-item notifications using IndexedDB label mirror", async () => {
+  it("renders single and multi-item notifications using IndexedDB label mirror and keeps $ literal", async () => {
     const sw = bootServiceWorker({
       mirror: {
         v: 1,
@@ -111,13 +143,12 @@ describe("public/sw.js", () => {
           multiTitle: "{count} pembaruan reset",
           tapToOpen: "Ketuk untuk membuka.",
         },
-        accounts: { "acc-1": { label: "Claude Kerja" } },
+        accounts: { "acc-1": { label: "Claude $& $$20" } },
         providers: { claude: "Claude" },
         globals: { "glob-1": "Promo Akhir Pekan" },
       },
     });
 
-    // Single account notice resolved locally from mirror.
     await sw.dispatch("push", {
       data: {
         json: () => ({
@@ -126,14 +157,13 @@ describe("public/sw.js", () => {
         }),
       },
     });
-    expect(sw.showNotification).toHaveBeenLastCalledWith("Claude Kerja siap dipakai", {
+    expect(sw.showNotification).toHaveBeenLastCalledWith("Claude $& $$20 siap dipakai", {
       body: "Ketuk untuk membuka.",
       tag: "nr-1",
       icon: "/icons/nextreset-192.png",
       data: { url: "/" },
     });
 
-    // Multi-item notice coalesces into a single grouped notification.
     await sw.dispatch("push", {
       data: {
         json: () => ({
@@ -146,10 +176,68 @@ describe("public/sw.js", () => {
       },
     });
     expect(sw.showNotification).toHaveBeenLastCalledWith("2 pembaruan reset", {
-      body: "Claude Kerja siap dipakai\nGlobal reset Claude aktif",
+      body: "Claude $& $$20 siap dipakai\nGlobal reset Claude aktif",
       tag: "nr-multi",
       icon: "/icons/nextreset-192.png",
       data: { url: "/" },
+    });
+  });
+
+  it("re-registers rotated subscriptions on pushsubscriptionchange and unsubscribes the old token", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ subId: "sub-new", subToken: "tok-new" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+
+    const subscribeMock = vi.fn(async () => ({
+      toJSON: () => ({
+        endpoint: "https://web.push.apple.com/rotated",
+        keys: { p256dh: "p256-rot", auth: "auth-rot" },
+      }),
+    }));
+
+    const sw = bootServiceWorker({
+      renewal: {
+        v: 1,
+        roomTag: "room-tag-1",
+        pushRoomKey: "room-key-1",
+        locale: "id",
+        vapidPublicKey: Buffer.from("vapid-test-key").toString("base64url"),
+        subId: "sub-old",
+        subToken: "tok-old",
+      },
+      fetchMock,
+      subscribeMock,
+    });
+
+    await sw.dispatch("pushsubscriptionchange", {});
+
+    expect(subscribeMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/push/subscribe");
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      roomTag: "room-tag-1",
+      pushRoomKey: "room-key-1",
+      locale: "id",
+      subscription: {
+        endpoint: "https://web.push.apple.com/rotated",
+        keys: { p256dh: "p256-rot", auth: "auth-rot" },
+      },
+    });
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe("DELETE");
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+      subId: "sub-old",
+      subToken: "tok-old",
+    });
+    expect(sw.kvStore.get("renewal")).toMatchObject({
+      subId: "sub-new",
+      subToken: "tok-new",
     });
   });
 

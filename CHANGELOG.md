@@ -4,6 +4,25 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-19
+
+Jaga notifikasi tetap sinkron dari **Pocket**, perluas pembacaan **Smart Paste** untuk desimal & zona waktu, dan perbaiki celah kuota mingguan serta notifikasi latar belakang.
+
+### Ditambahkan
+
+- **Sinkron Notif Web Push dari Pocket**: Memulai timer, menandai limit, atau mengubah waktu dari **Pocket** kini ikut memperbarui jadwal notifikasi latar belakang dan label akun di perangkat meski tab utama ditutup.
+- **Smart Paste Durasi Desimal & Zona Waktu**: Tempel teks seperti `Resets in 1.5h`, `Reset dalam 1,5 jam`, `4:00 PM UTC`, `10:00 AM PST`, atau `Besok 07:00 WIB` kini dibaca dan dikonversi akurat ke jam lokal perangkat.
+- **Pembaruan Otomatis Langganan Push**: Notifikasi latar belakang kini otomatis memperbarui langganan saat browser memutar token push di belakang layar.
+
+### Diperbaiki
+
+- **Jadwal Mingguan Terdekat di Pocket**: Kartu akun di **Pocket** kini menampilkan waktu reset mingguan yang lebih cepat saat **Global Reset** atau **Banked / Voucher** aktif (selaras dengan halaman utama).
+- **Lepas Kunci Kuota Mingguan `0%`**: Menghapus angka sisa kuota mingguan setelah sempat disetel ke `0%` kini langsung melepas status `HIT LIMIT` mingguan.
+- **Pertahankan Aturan Mingguan Saat Edit Akun**: Mengubah nama atau tautan akun di form **Edit** tidak lagi menimpa aturan durasi mingguan kustom kembali ke `7` hari.
+- **Teks `$` & Coba Ulang Notifikasi**: Nama akun dengan karakter `$` kini tampil utuh pada notifikasi, dan kegagalan pendaftaran awal Service Worker bisa langsung dicoba ulang tanpa perlu memuat ulang halaman.
+
+[Bandingkan v0.6.1 dan v0.6.2](https://github.com/fajri-farid/your-next-reset/compare/v0.6.1...v0.6.2)
+
 ## [0.6.1] - 2026-12-19
 
 Buat **YourNextReset** terasa lebih ringan dipakai seharian, lebih stabil saat sinkron lintas perangkat, dan lebih rapi saat tautan dibagikan atau terjadi kendala halaman.
