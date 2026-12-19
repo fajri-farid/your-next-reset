@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import type { ToastInput } from "@/components/ui/ToastProvider";
+import { MAX_ACCOUNTS } from "@/features/accounts/presets";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
 import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
 import {
@@ -70,8 +71,18 @@ export function useAccountActions({
 }: UseAccountActionsParams) {
   const dict = getDictionary(locale);
 
+  const canAddAccount = useCallback(() => {
+    if (accounts.length < MAX_ACCOUNTS) return true;
+    pushToast({
+      variant: "limit",
+      title: dict.toasts.accountLimit.replace("{count}", String(MAX_ACCOUNTS)),
+    });
+    return false;
+  }, [accounts.length, dict.toasts.accountLimit, pushToast]);
+
   const handleQuickAdd = useCallback(
     (provider: ProviderId) => {
+      if (!canAddAccount()) return;
       const created = quickAddPreset(provider);
       pushToast({
         variant: "ready",
@@ -79,7 +90,7 @@ export function useAccountActions({
         body: created.label,
       });
     },
-    [dict.toasts.accountAdded, pushToast, quickAddPreset],
+    [canAddAccount, dict.toasts.accountAdded, pushToast, quickAddPreset],
   );
 
   const handleOpenAndStart = useCallback(
@@ -268,6 +279,7 @@ export function useAccountActions({
   );
 
   return {
+    canAddAccount,
     handleQuickAdd,
     handleOpenAndStart,
     handleHitLimit,

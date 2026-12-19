@@ -15,6 +15,7 @@ export function ChangelogView() {
   const adapterRef = useRef<LocalStorageAdapter | null>(null);
   const [locale, setLocale] = useState<Locale>("en");
   const dict = getDictionary(locale);
+  const [unsaved, setUnsaved] = useState(false);
 
   useEffect(() => {
     const adapter = new LocalStorageAdapter();
@@ -32,17 +33,7 @@ export function ChangelogView() {
   const handleChangeLocale = (nextLocale: Locale) => {
     setLocale(nextLocale);
     document.documentElement.lang = nextLocale;
-    const adapter = adapterRef.current;
-    if (!adapter) return;
-    const loaded = adapter.load();
-    adapter.save({
-      ...loaded.state,
-      preferences: {
-        ...loaded.state.preferences,
-        locale: nextLocale,
-      },
-      updatedAt: new Date().toISOString(),
-    });
+    setUnsaved(adapterRef.current?.savePreferences({ locale: nextLocale }) !== null);
   };
 
   return (
@@ -52,6 +43,15 @@ export function ChangelogView() {
         onChangeLocale={handleChangeLocale}
         showBackLink
       />
+
+      {unsaved && (
+        <p role="alert" className="mt-4 text-sm text-ink">
+          {locale === "id" ? "Pilihan bahasa belum tersimpan." : "Language choice not saved."}
+          <button type="button" className="ml-2 min-h-11 underline" onClick={() => handleChangeLocale(locale)}>
+            {dict.storage.unavailable.action}
+          </button>
+        </p>
+      )}
 
       <main className="mt-8 flex flex-1 flex-col gap-6">
         <div>
@@ -83,7 +83,7 @@ export function ChangelogView() {
                       v{release.version}
                     </h3>
                     {release.isLatest ? (
-                      <span className="rounded-full border border-status-ready/40 bg-status-ready/12 px-2.5 py-0.5 font-mono text-[11px] font-bold text-status-ready uppercase">
+                      <span className="rounded-full border border-status-ready/40 bg-status-ready/12 px-2.5 py-0.5 font-mono text-[11px] font-bold text-ink uppercase">
                         {dict.changelogPage.latestBadge}
                       </span>
                     ) : null}

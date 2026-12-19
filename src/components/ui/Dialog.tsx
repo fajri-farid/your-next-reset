@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 interface DialogProps {
@@ -25,7 +25,8 @@ export function Dialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
 
-  useEffect(() => {
+  // Close before React removes a lazily mounted dialog so focus returns to its opener.
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
@@ -33,6 +34,7 @@ export function Dialog({
       if (!dialog.open) {
         dialog.showModal();
       }
+      return () => { if (dialog.open) dialog.close(); };
     } else if (dialog.open) {
       dialog.close();
     }
@@ -43,6 +45,7 @@ export function Dialog({
     if (!dialog) return;
 
     const handleClose = () => {
+      if (dialog.open) return;
       dialog.returnValue = "";
       onClose();
     };
@@ -101,7 +104,7 @@ export function Dialog({
           type="button"
           onClick={() => dialogRef.current?.close("cancel")}
           aria-label={closeLabel}
-          className="shrink-0 cursor-pointer rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
         >
           <X className="size-4" aria-hidden="true" />
         </button>

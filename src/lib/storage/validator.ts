@@ -349,7 +349,7 @@ export function validateAndNormalizeState(
   rawJson: string | null,
   now: Date = new Date(),
 ): StorageLoadResult {
-  if (!rawJson) {
+  if (rawJson === null) {
     return {
       state: createDefaultAppState(now),
       recoveredFromCorruption: false,
@@ -366,7 +366,12 @@ export function validateAndNormalizeState(
     };
   }
 
-  if (!isRecord(parsed) || parsed.schemaVersion !== 1 || !Array.isArray(parsed.accounts)) {
+  // Older clients allowed more than 20 accounts. Reject oversized payloads as a
+  // whole instead of silently truncating the next save or backup.
+  if (
+    !isRecord(parsed) || parsed.schemaVersion !== 1 ||
+    !Array.isArray(parsed.accounts) || parsed.accounts.length > 100
+  ) {
     return {
       state: createDefaultAppState(now),
       recoveredFromCorruption: true,
@@ -375,9 +380,12 @@ export function validateAndNormalizeState(
 
   const seenIds = new Set<string>();
   const accounts: AccountConfig[] = [];
-  for (const item of parsed.accounts.slice(0, 20)) {
+  for (const item of parsed.accounts) {
     const clean = sanitizeAccount(item, now);
-    if (!clean || seenIds.has(clean.id)) continue;
+    if (!clean || seenIds.has(clean.id)) {
+      // Do not promote a partial recovery to a complete backup on the next save.
+      return { state: createDefaultAppState(now), recoveredFromCorruption: true };
+    }
     seenIds.add(clean.id);
     accounts.push(clean);
   }

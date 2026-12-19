@@ -104,8 +104,8 @@ export function createFirestorePushRepository(config: PushServerConfig["firebase
       return snap.docs.map((doc) => ({ roomTag: doc.id, room: doc.data() as PushRoomRecord }));
     },
 
-    async listRoomSubscriptions(roomTag) {
-      const snap = await subscriptions.where("roomTag", "==", roomTag).limit(50).get();
+    async listRoomSubscriptions(roomTag, limit) {
+      const snap = await subscriptions.where("roomTag", "==", roomTag).limit(limit ?? 50).get();
       return snap.docs.map((doc) => doc.data() as PushSubscriptionRecord);
     },
 

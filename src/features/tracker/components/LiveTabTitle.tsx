@@ -17,7 +17,7 @@ export function LiveTabTitle({
   accounts,
   selectedAccountId,
 }: LiveTabTitleProps) {
-  const now = useLiveClock(15_000);
+  const now = useLiveClock(15_000, true);
   useDynamicTabTitle(accounts, selectedAccountId, now);
   return null;
 }

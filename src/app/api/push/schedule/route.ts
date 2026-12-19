@@ -22,7 +22,9 @@ export async function PUT(request: Request): Promise<Response> {
       input,
       now.getTime(),
     );
-    return jsonResponse(result.status, result.body);
+    const response = jsonResponse(result.status, result.body);
+    if (result.status === 429) response.headers.set("Retry-After", String(60 - now.getSeconds()));
+    return response;
   } catch (error) {
     logPushRouteError("schedule:PUT", error);
     return jsonResponse(500, { error: "schedule_failed" });

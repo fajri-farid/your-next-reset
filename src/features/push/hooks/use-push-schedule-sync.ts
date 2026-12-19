@@ -80,10 +80,11 @@ export function usePushScheduleSync(input: {
     let disposed = false;
     let pending = true;
     let retries = 0;
+    let retryAt = 0;
     let timer: number;
 
     const upload = () => {
-      if (!pending || disposed) return;
+      if (!pending || disposed || Date.now() < retryAt) return;
       pending = false;
       const notices = buildPushSchedule({
         accounts: state.accounts,
@@ -113,9 +114,13 @@ export function usePushScheduleSync(input: {
         lastUploadRef.current = null;
         setConfirmedSub(undefined);
         if (deviceSubscribed) onLimitedRef.current();
-        if (retries < 2 && !result.ok && result.reason === "error") {
+        if (retries < 2 && !result.ok && (result.reason === "error" || result.reason === "limited")) {
+          retries++;
+          const delay = result.reason === "limited" ? result.retryMs : 5000 * retries;
+          retryAt = Date.now() + delay;
           pending = true;
-          timer = window.setTimeout(upload, 5000 * ++retries);
+          window.clearTimeout(timer);
+          timer = window.setTimeout(upload, delay);
         }
       });
     };

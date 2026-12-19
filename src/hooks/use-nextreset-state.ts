@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import type {
   AccountConfig,
   AccountWorkMode,
@@ -9,11 +9,7 @@ import type {
   UserPreferences,
 } from "@/features/accounts/types";
 import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
-import {
-  LocalStorageAdapter,
-  STORAGE_KEY_V1,
-} from "@/lib/storage/local-storage-adapter";
-import { createDefaultAppState } from "@/lib/storage/validator";
+import { useTrackerStorage } from "./use-tracker-storage";
 import {
   addAccountBonusResetState,
   addAccountState,
@@ -53,64 +49,12 @@ export type {
  * hydrates saved browser state on mount, and syncs updates across open tabs via `storage`.
  */
 export function useNextResetState() {
-  const adapterRef = useRef<LocalStorageAdapter | null>(null);
-  const [state, setState] = useState<AppStateV1>(() =>
-    createDefaultAppState(new Date(0)),
-  );
-  const stateRef = useRef<AppStateV1>(state);
-  const [hydrated, setHydrated] = useState(false);
-  const [recoveredFromCorruption, setRecoveredFromCorruption] = useState(false);
-
-  useEffect(() => {
-    const adapter = new LocalStorageAdapter();
-    adapterRef.current = adapter;
-
-    const frame = requestAnimationFrame(() => {
-      const loaded = adapter.load();
-      const params = new URLSearchParams(window.location.search);
-      const langParam = params.get("lang");
-      if (
-        (langParam === "id" || langParam === "en") &&
-        loaded.state.preferences.locale !== langParam
-      ) {
-        loaded.state.preferences.locale = langParam;
-        adapter.save(loaded.state);
-      }
-
-      stateRef.current = loaded.state;
-      setState(loaded.state);
-      setRecoveredFromCorruption(loaded.recoveredFromCorruption);
-      setHydrated(true);
-    });
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY_V1) return;
-      const synced = adapter.load();
-      stateRef.current = synced.state;
-      setState(synced.state);
-    };
-
-    window.addEventListener("storage", onStorage);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    document.documentElement.lang = state.preferences.locale;
-  }, [hydrated, state.preferences.locale]);
+  const { state, stateRef, hydrated, replaceState, reloadFromStorage, storageIssue, resolveStorage } =
+    useTrackerStorage();
 
   const persistNext = useCallback((nextBase: AppStateV1) => {
-    const next: AppStateV1 = {
-      ...nextBase,
-      updatedAt: new Date().toISOString(),
-    };
-    stateRef.current = next;
-    adapterRef.current?.save(next);
-    setState(next);
-  }, []);
+    replaceState({ ...nextBase, updatedAt: new Date().toISOString() });
+  }, [replaceState]);
 
   const addAccount = useCallback(
     (draft: AccountDraftInput): AccountConfig => {
@@ -118,7 +62,7 @@ export function useNextResetState() {
       persistNext(next);
       return account;
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const quickAddPreset = useCallback(
@@ -127,14 +71,14 @@ export function useNextResetState() {
       persistNext(next);
       return account;
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const updateAccount = useCallback(
     (accountId: string, draft: AccountDraftInput) => {
       persistNext(updateAccountState(stateRef.current, accountId, draft));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const updateAccountStrategy = useCallback(
@@ -146,14 +90,14 @@ export function useNextResetState() {
         updateAccountStrategyState(stateRef.current, accountId, patch),
       );
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const deleteAccount = useCallback(
     (accountId: string) => {
       persistNext(deleteAccountState(stateRef.current, accountId));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const selectAccount = useCallback((accountId: string) => {
@@ -163,10 +107,8 @@ export function useNextResetState() {
       ...stateRef.current,
       selectedAccountId: accountId,
     };
-    stateRef.current = next;
-    adapterRef.current?.save(next);
-    setState(next);
-  }, []);
+    replaceState(next);
+  }, [replaceState, stateRef]);
 
   const startShortWindow = useCallback(
     (
@@ -187,7 +129,7 @@ export function useNextResetState() {
       persistNext(next);
       return result;
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const applyPlatformReset = useCallback(
@@ -205,7 +147,7 @@ export function useNextResetState() {
         applyPlatformResetState(stateRef.current, accountId, resetsAt, options),
       );
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const updateWindowQuota = useCallback(
@@ -225,7 +167,7 @@ export function useNextResetState() {
         ),
       );
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const applySmartQuotaBundle = useCallback(
@@ -238,35 +180,35 @@ export function useNextResetState() {
         applySmartQuotaBundleState(stateRef.current, accountId, bundle, options),
       );
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const markHitLimit = useCallback(
     (accountId: string) => {
       persistNext(markHitLimitState(stateRef.current, accountId));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const markFresh = useCallback(
     (accountId: string) => {
       persistNext(markFreshState(stateRef.current, accountId));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const clearWeeklyWindow = useCallback(
     (accountId: string) => {
       persistNext(clearWeeklyWindowState(stateRef.current, accountId));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const updatePreferences = useCallback(
     (patch: Partial<UserPreferences>) => {
       persistNext(updatePreferencesState(stateRef.current, patch));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const addGlobalReset = useCallback(
@@ -280,14 +222,14 @@ export function useNextResetState() {
       }
       return { event, limitReached };
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const deleteGlobalReset = useCallback(
     (eventId: string) => {
       persistNext(deleteGlobalResetState(stateRef.current, eventId));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const addAccountBonusReset = useCallback(
@@ -302,14 +244,14 @@ export function useNextResetState() {
       }
       return { entry, limitReached };
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const markBonusResetUsed = useCallback(
     (accountId: string, bonusId: string) => {
       persistNext(markBonusResetUsedState(stateRef.current, accountId, bonusId));
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
 
   const deleteAccountBonusReset = useCallback(
@@ -318,32 +260,14 @@ export function useNextResetState() {
         deleteAccountBonusResetState(stateRef.current, accountId, bonusId),
       );
     },
-    [persistNext],
+    [persistNext, stateRef],
   );
-
-  const replaceState = useCallback((incoming: AppStateV1) => {
-    stateRef.current = incoming;
-    adapterRef.current?.save(incoming);
-    setState(incoming);
-  }, []);
-
-  const reloadFromStorage = useCallback(() => {
-    const adapter = adapterRef.current;
-    if (!adapter) return;
-    const loaded = adapter.load();
-    stateRef.current = loaded.state;
-    setState(loaded.state);
-  }, []);
-
-  const dismissCorruptionBanner = useCallback(() => {
-    setRecoveredFromCorruption(false);
-  }, []);
 
   return {
     state,
     hydrated,
-    recoveredFromCorruption,
-    dismissCorruptionBanner,
+    storageIssue,
+    resolveStorage,
     replaceState,
     reloadFromStorage,
     addAccount,

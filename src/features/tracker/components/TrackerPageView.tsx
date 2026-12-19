@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { StorageNotice } from "@/components/ui/StorageNotice";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -28,8 +28,8 @@ export function TrackerPageView() {
   const {
     state,
     hydrated,
-    recoveredFromCorruption,
-    dismissCorruptionBanner,
+    storageIssue,
+    resolveStorage,
     replaceState,
     addAccount,
     quickAddPreset,
@@ -114,7 +114,7 @@ export function TrackerPageView() {
 
   const liveSync = useLiveSync({
     state,
-    hydrated,
+    hydrated: hydrated && !storageIssue,
     replaceState,
     onRemoteUpdate: handleRemoteSyncUpdate,
     onPairedFromLink: handlePairedFromLink,
@@ -123,7 +123,7 @@ export function TrackerPageView() {
 
   const alerts = useAlertsToggle({
     state,
-    hydrated,
+    hydrated: hydrated && !storageIssue,
     session: liveSync.session,
     pushToast,
   });
@@ -169,6 +169,8 @@ export function TrackerPageView() {
         body: draft.label,
       });
     } else {
+      // Another tab may have filled the last slot while the form was open.
+      if (!actions.canAddAccount()) return;
       const created = addAccount(draft);
       pushToast({
         variant: "ready",
@@ -200,6 +202,7 @@ export function TrackerPageView() {
           updatePreferences({ locale: nextLocale })
         }
         onOpenAddAccount={() => {
+          if (!actions.canAddAccount()) return;
           setEditingAccount(null);
           setAccountModalOpen(true);
         }}
@@ -210,25 +213,7 @@ export function TrackerPageView() {
         }}
       />
 
-      {recoveredFromCorruption ? (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-status-limit/45 bg-status-limit/12 px-4 py-3 text-sm text-ink">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle
-              className="size-4 shrink-0 text-status-limit"
-              aria-hidden="true"
-            />
-            <span>{dict.corruptStorageBanner}</span>
-          </div>
-          <button
-            type="button"
-            onClick={dismissCorruptionBanner}
-            aria-label={dict.accountModal.close}
-            className="rounded-md p-1 text-ink-muted hover:bg-surface-muted hover:text-ink"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
+      <StorageNotice issue={storageIssue} locale={locale} onResolve={resolveStorage} />
 
       <main className="mt-7 flex flex-1 flex-col gap-8">
         {!hydrated ? (

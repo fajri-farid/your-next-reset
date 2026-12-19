@@ -13,8 +13,11 @@ export const id: DeepStringRecord<I18nDictionary> = {
   localOnlyNote:
     "Tersimpan lokal atau sinkron terenkripsi. Tanpa login dan tanpa cookie akun.",
   builtByPrefix: "Dibuat oleh",
-  corruptStorageBanner:
-    "Data tersimpan tidak bisa dimuat, jadi YourNextReset mulai dari awal.",
+  storage: {
+    unavailable: { message: "Penyimpanan browser penuh atau tidak tersedia. Biarkan tab ini terbuka dan coba lagi.", action: "Coba lagi", confirm: "" },
+    corrupt: { message: "Data tersimpan tidak terbaca. Perubahan hanya ada di tab ini.", action: "Ganti data tersimpan", confirm: "Ganti data yang tidak terbaca dengan akun yang tampil sekarang? Tindakan ini tidak bisa dibatalkan." },
+    conflict: { message: "Data tersimpan berubah di tab lain. Perubahan di sini belum tersimpan.", action: "Muat data tersimpan", confirm: "Buang perubahan di tab ini dan muat versi tersimpan?" },
+  },
   status: {
     READY: "READY",
     ACTIVE: "ACTIVE",
@@ -147,6 +150,7 @@ export const id: DeepStringRecord<I18nDictionary> = {
   },
   toasts: {
     accountAdded: "Akun ditambahkan",
+    accountLimit: "Batas {count} akun sudah tercapai",
     accountUpdated: "Akun diperbarui",
     accountDeleted: "Akun dihapus",
     windowStarted: "Timer dimulai",

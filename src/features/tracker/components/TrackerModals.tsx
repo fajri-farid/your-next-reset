@@ -1,17 +1,15 @@
 "use client";
 
+import { QuickInputDialog, AccountFormModal, GlobalResetModal, AccountBonusResetModal } from "@/features/tracker/components/DeferredDialogs";
+
 import dynamic from "next/dynamic";
 import type { ToastInput } from "@/components/ui/ToastProvider";
-import { AccountFormModal } from "@/features/accounts/components/AccountFormModal";
 import { DeleteAccountDialog } from "@/features/accounts/components/DeleteAccountDialog";
 import type {
   AccountConfig,
   AppStateV1,
   ProviderId,
 } from "@/features/accounts/types";
-import { AccountBonusResetModal } from "@/features/tracker/components/AccountBonusResetModal";
-import { GlobalResetModal } from "@/features/tracker/components/GlobalResetModal";
-import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
 import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
 import type {
   AccountBonusResetDraftInput,
@@ -136,86 +134,94 @@ export function TrackerModals({
 
   return (
     <>
-      <AccountFormModal
-        key={editingAccount?.id ?? (accountModalOpen ? "new-open" : "closed")}
-        open={accountModalOpen}
-        onClose={onCloseAccountModal}
-        locale={locale}
-        editingAccount={editingAccount}
-        onSave={onSaveAccount}
-      />
+      {accountModalOpen && (
+        <AccountFormModal
+          key={editingAccount?.id ?? (accountModalOpen ? "new-open" : "closed")}
+          open={accountModalOpen}
+          onClose={onCloseAccountModal}
+          locale={locale}
+          editingAccount={editingAccount}
+          onSave={onSaveAccount}
+        />
+      )}
 
-      <QuickInputDialog
-        key={`${quickAccountId ?? "none"}-${quickModalOpen ? "open" : "closed"}`}
-        open={quickModalOpen}
-        onClose={onCloseQuickModal}
-        locale={locale}
-        now={modalNow}
-        account={
-          state.accounts.find((a) => a.id === quickAccountId) ?? selectedAccount
-        }
-        onStartFromTime={onStartFromTime}
-        onApplyPlatformReset={onApplyPlatformReset}
-        onApplySmartBundle={onApplySmartBundle}
-        onUpdateQuota={onUpdateQuotaById}
-        onClearWeekly={onClearWeekly}
-      />
-
-      <GlobalResetModal
-        key={globalModalOpen ? "global-open" : "global-closed"}
-        open={globalModalOpen}
-        onClose={onCloseGlobalModal}
-        locale={locale}
-        now={modalNow}
-        availableProviders={availableProviders}
-        defaultProvider={
-          selectedAccount?.provider ?? availableProviders[0] ?? null
-        }
-        globalResets={state.globalResets}
-        onAddGlobalReset={(draft) => {
-          const outcome = onAddGlobalReset(draft);
-          if (outcome.limitReached) {
-            pushToast({
-              variant: "limit",
-              title: dict.toasts.globalResetLimitReached,
-            });
-            return;
+      {quickModalOpen && (
+        <QuickInputDialog
+          key={`${quickAccountId ?? "none"}-${quickModalOpen ? "open" : "closed"}`}
+          open={quickModalOpen}
+          onClose={onCloseQuickModal}
+          locale={locale}
+          now={modalNow}
+          account={
+            state.accounts.find((a) => a.id === quickAccountId) ?? selectedAccount
           }
-          pushToast({ variant: "ready", title: dict.toasts.globalResetAdded });
-        }}
-        onDeleteGlobalReset={(eventId) => {
-          onDeleteGlobalReset(eventId);
-          pushToast({ variant: "info", title: dict.toasts.globalResetDeleted });
-        }}
-      />
+          onStartFromTime={onStartFromTime}
+          onApplyPlatformReset={onApplyPlatformReset}
+          onApplySmartBundle={onApplySmartBundle}
+          onUpdateQuota={onUpdateQuotaById}
+          onClearWeekly={onClearWeekly}
+        />
+      )}
 
-      <AccountBonusResetModal
-        key={bonusAccount ? `bonus-${bonusAccount.id}` : "bonus-closed"}
-        open={Boolean(bonusAccount)}
-        onClose={onCloseBonusModal}
-        locale={locale}
-        now={modalNow}
-        account={bonusAccount}
-        onAddBonusReset={(accId, draft) => {
-          const outcome = onAddBonusReset(accId, draft);
-          if (outcome.limitReached) {
-            pushToast({
-              variant: "limit",
-              title: dict.toasts.bonusResetLimitReached,
-            });
-            return;
+      {globalModalOpen && (
+        <GlobalResetModal
+          key={globalModalOpen ? "global-open" : "global-closed"}
+          open={globalModalOpen}
+          onClose={onCloseGlobalModal}
+          locale={locale}
+          now={modalNow}
+          availableProviders={availableProviders}
+          defaultProvider={
+            selectedAccount?.provider ?? availableProviders[0] ?? null
           }
-          pushToast({ variant: "ready", title: dict.toasts.bonusResetAdded });
-        }}
-        onMarkUsed={(accId, bonusId) => {
-          onMarkBonusUsed(accId, bonusId);
-          pushToast({ variant: "info", title: dict.toasts.bonusResetUsed });
-        }}
-        onDeleteBonusReset={(accId, bonusId) => {
-          onDeleteBonusReset(accId, bonusId);
-          pushToast({ variant: "info", title: dict.toasts.bonusResetDeleted });
-        }}
-      />
+          globalResets={state.globalResets}
+          onAddGlobalReset={(draft) => {
+            const outcome = onAddGlobalReset(draft);
+            if (outcome.limitReached) {
+              pushToast({
+                variant: "limit",
+                title: dict.toasts.globalResetLimitReached,
+              });
+              return;
+            }
+            pushToast({ variant: "ready", title: dict.toasts.globalResetAdded });
+          }}
+          onDeleteGlobalReset={(eventId) => {
+            onDeleteGlobalReset(eventId);
+            pushToast({ variant: "info", title: dict.toasts.globalResetDeleted });
+          }}
+        />
+      )}
+
+      {bonusAccount && (
+        <AccountBonusResetModal
+          key={bonusAccount ? `bonus-${bonusAccount.id}` : "bonus-closed"}
+          open={Boolean(bonusAccount)}
+          onClose={onCloseBonusModal}
+          locale={locale}
+          now={modalNow}
+          account={bonusAccount}
+          onAddBonusReset={(accId, draft) => {
+            const outcome = onAddBonusReset(accId, draft);
+            if (outcome.limitReached) {
+              pushToast({
+                variant: "limit",
+                title: dict.toasts.bonusResetLimitReached,
+              });
+              return;
+            }
+            pushToast({ variant: "ready", title: dict.toasts.bonusResetAdded });
+          }}
+          onMarkUsed={(accId, bonusId) => {
+            onMarkBonusUsed(accId, bonusId);
+            pushToast({ variant: "info", title: dict.toasts.bonusResetUsed });
+          }}
+          onDeleteBonusReset={(accId, bonusId) => {
+            onDeleteBonusReset(accId, bonusId);
+            pushToast({ variant: "info", title: dict.toasts.bonusResetDeleted });
+          }}
+        />
+      )}
 
       <DeleteAccountDialog
         account={deletingAccount}

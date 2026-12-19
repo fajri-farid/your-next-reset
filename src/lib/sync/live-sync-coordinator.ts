@@ -77,6 +77,7 @@ export class LiveSyncCoordinator implements ReconcileOpsHost {
   private callbacks: LiveSyncCallbacks;
   private localState: AppStateV1;
   private hydrated = false;
+  private storagePaused = false;
   private initStarted = false;
   private snapshot: LiveSyncSnapshot;
   private pendingPushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -132,6 +133,8 @@ export class LiveSyncCoordinator implements ReconcileOpsHost {
   syncLocalState(nextState: AppStateV1, hydrated: boolean): void {
     this.localState = nextState;
     this.hydrated = hydrated;
+    this.storagePaused = !hydrated && this.initStarted;
+    if (!hydrated) this.clearPendingPushTimer();
     if (hydrated && !this.initStarted) {
       this.initStarted = true;
       this.initializeSession();
@@ -394,6 +397,7 @@ export class LiveSyncCoordinator implements ReconcileOpsHost {
     remoteIv: string | null,
     source: RemoteSyncSource,
   ): "applied" | "up_to_date" | "kept_local" {
+    if (this.storagePaused) return "kept_local";
     return applyRemoteRoomSnapshot(
       this,
       activeSession,

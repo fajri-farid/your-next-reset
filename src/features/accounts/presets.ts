@@ -8,6 +8,9 @@ import type {
   UserPreferences,
 } from "./types";
 
+/** Limit new accounts while retaining larger lists saved by older clients. */
+export const MAX_ACCOUNTS = 20;
+
 export const PROVIDER_PRESETS: Record<ProviderId, ProviderPreset> = {
   claude: {
     provider: "claude",
