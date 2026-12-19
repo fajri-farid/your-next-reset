@@ -1,48 +1,28 @@
 "use client";
 
+import { useCallback, useRef, useState } from "react";
+import { AlertTriangle, X } from "lucide-react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { useToast } from "@/components/ui/ToastProvider";
-import { AccountFormModal } from "@/features/accounts/components/AccountFormModal";
-import { DeleteAccountDialog } from "@/features/accounts/components/DeleteAccountDialog";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
 import { useAlertsToggle } from "@/features/push/hooks/use-alerts-toggle";
-import { LiveSyncModal } from "@/features/sync/components/LiveSyncModal";
-import { AccountBonusResetModal } from "@/features/tracker/components/AccountBonusResetModal";
-import { AccountCard } from "@/features/tracker/components/AccountCard";
-import {
-  AccountsToolbar,
-  type AccountsViewMode,
-} from "@/features/tracker/components/AccountsToolbar";
-import { CompactAccountRow } from "@/features/tracker/components/CompactAccountRow";
-import { DayResetChain } from "@/features/tracker/components/DayResetChain";
+import type { AccountsViewMode } from "@/features/tracker/components/AccountsToolbar";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
-import { GlobalResetModal } from "@/features/tracker/components/GlobalResetModal";
-import { GlobalResetStrip } from "@/features/tracker/components/GlobalResetStrip";
-import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
-import { RelaySignalStrip } from "@/features/tracker/components/RelaySignalStrip";
-import { getUpcomingGlobalResets } from "@/features/tracker/engine/effective-reset";
-import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
-import { evaluateRelaySignal } from "@/features/tracker/engine/relay-signal";
-import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
-import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
-import {
-  buildQuotaUpdateToast,
-  buildSmartBundleToast,
-} from "@/features/tracker/utils/quota-toast";
+import { LiveTabTitle } from "@/features/tracker/components/LiveTabTitle";
+import { TrackerLiveBoard } from "@/features/tracker/components/TrackerLiveBoard";
+import { TrackerModals } from "@/features/tracker/components/TrackerModals";
+import { useAccountActions } from "@/features/tracker/hooks/use-account-actions";
 import { useLiveSync } from "@/hooks/use-live-sync";
 import {
   useNextResetState,
   type AccountDraftInput,
 } from "@/hooks/use-nextreset-state";
 import { getDictionary } from "@/lib/i18n";
-import { formatClockHHMM, formatWeekdayClock } from "@/lib/time/format";
-import { AlertTriangle, X } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
 
 /**
- * Main tracker view coordinating multi-account cards, the full-day reset chain,
- * quick time input, and account management modals.
+ * Main tracker page shell coordinating app state, Live Sync, alerts, and modals
+ * while isolating 1-second timer updates inside `TrackerLiveBoard`.
  */
 export function TrackerPageView() {
   const {
@@ -71,77 +51,64 @@ export function TrackerPageView() {
     deleteAccountBonusReset,
   } = useNextResetState();
 
-  const now = useLiveClock(1000);
   const { pushToast } = useToast();
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<AccountConfig | null>(
-    null,
-  );
-  const [deletingAccount, setDeletingAccount] = useState<AccountConfig | null>(
-    null,
-  );
+  const [editingAccount, setEditingAccount] = useState<AccountConfig | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState<AccountConfig | null>(null);
   const [quickModalOpen, setQuickModalOpen] = useState(false);
   const [quickAccountId, setQuickAccountId] = useState<string | null>(null);
   const [globalModalOpen, setGlobalModalOpen] = useState(false);
   const [bonusAccountId, setBonusAccountId] = useState<string | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
-  const [providerFilter, setProviderFilter] = useState<ProviderId | "all">(
-    "all",
-  );
+  const [syncModalMounted, setSyncModalMounted] = useState(false);
+  const [modalNow, setModalNow] = useState<Date>(() => new Date(state.updatedAt));
+  const [providerFilter, setProviderFilter] = useState<ProviderId | "all">("all");
   const [viewMode, setViewMode] = useState<AccountsViewMode>("cards");
   const scrollRequestIdRef = useRef(0);
 
   const locale = state.preferences.locale;
   const dict = getDictionary(locale);
 
-  const scrollToSection = useCallback(
-    async (sectionId: string, headingId: string) => {
-      const target = document.getElementById(sectionId);
-      if (!target) return;
-      const requestId = ++scrollRequestIdRef.current;
-      const prefersReduced = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      await target.scrollIntoView({
-        behavior: prefersReduced ? "auto" : "smooth",
-        block: "start",
-      });
+  const scrollToSection = useCallback((sectionId: string, headingId: string) => {
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+    const requestId = ++scrollRequestIdRef.current;
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    target.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+      block: "start",
+    });
+    requestAnimationFrame(() => {
       if (requestId !== scrollRequestIdRef.current) return;
       document.getElementById(headingId)?.focus({ preventScroll: true });
-    },
-    [],
-  );
+    });
+  }, []);
 
   const handleJumpToSchedule = useCallback(
     (accountId?: string) => {
-      if (accountId) {
-        selectAccount(accountId);
-      }
-      void scrollToSection("today-schedule", "today-schedule-heading");
+      if (accountId) selectAccount(accountId);
+      scrollToSection("today-schedule", "today-schedule-heading");
     },
     [scrollToSection, selectAccount],
   );
 
   const handleJumpToAccounts = useCallback(() => {
-    void scrollToSection("accounts-section", "accounts-heading");
+    scrollToSection("accounts-section", "accounts-heading");
   }, [scrollToSection]);
 
   const handleRemoteSyncUpdate = useCallback(() => {
-    pushToast({
-      variant: "info",
-      title: dict.toasts.syncUpdatedFromOtherDevice,
-    });
+    pushToast({ variant: "info", title: dict.toasts.syncUpdatedFromOtherDevice });
   }, [dict.toasts.syncUpdatedFromOtherDevice, pushToast]);
 
   const handlePairedFromLink = useCallback(() => {
-    pushToast({
-      variant: "ready",
-      title: dict.toasts.syncJoined,
-    });
+    pushToast({ variant: "ready", title: dict.toasts.syncJoined });
   }, [dict.toasts.syncJoined, pushToast]);
 
   const handleSyncConflict = useCallback(() => {
+    setSyncModalMounted(true);
     setSyncModalOpen(true);
   }, []);
 
@@ -154,12 +121,24 @@ export function TrackerPageView() {
     onConflictDetected: handleSyncConflict,
   });
 
-  useDynamicTabTitle(state.accounts, state.selectedAccountId, now);
   const alerts = useAlertsToggle({
     state,
     hydrated,
-    now,
     session: liveSync.session,
+    pushToast,
+  });
+
+  const actions = useAccountActions({
+    accounts: state.accounts,
+    locale,
+    quickAddPreset,
+    startShortWindow,
+    applyPlatformReset,
+    updateWindowQuota,
+    applySmartQuotaBundle,
+    markHitLimit,
+    markFresh,
+    clearWeeklyWindow,
     pushToast,
   });
 
@@ -168,24 +147,15 @@ export function TrackerPageView() {
     state.accounts[0] ??
     null;
 
-  const handleOpenAdd = () => {
-    setEditingAccount(null);
-    setAccountModalOpen(true);
-  };
+  const availableProviders: ProviderId[] = (
+    ["claude", "chatgpt", "antigravity"] as const
+  ).filter((provider) =>
+    state.accounts.some((account) => account.provider === provider),
+  );
 
-  const handleOpenEdit = (account: AccountConfig) => {
-    setEditingAccount(account);
-    setAccountModalOpen(true);
-  };
-
-  const handleQuickAdd = (provider: ProviderId) => {
-    const created = quickAddPreset(provider);
-    pushToast({
-      variant: "ready",
-      title: dict.toasts.accountAdded,
-      body: created.label,
-    });
-  };
+  const bonusAccount = bonusAccountId
+    ? (state.accounts.find((a) => a.id === bonusAccountId) ?? null)
+    : null;
 
   const handleSaveAccount = (
     draft: AccountDraftInput,
@@ -208,41 +178,6 @@ export function TrackerPageView() {
     }
   };
 
-  const handleOpenAndStart = (account: AccountConfig) => {
-    if (account.launcherUrl) {
-      window.open(account.launcherUrl, "_blank", "noopener,noreferrer");
-    }
-    const result = startShortWindow(account.id, new Date());
-    pushToast({
-      variant: "ready",
-      title: `${dict.toasts.windowStarted} · ${account.label}`,
-      body: result
-        ? `${dict.accountsSection.resetsAt} ${formatClockHHMM(result.resetsAt)}`
-        : undefined,
-    });
-  };
-
-  const handleHitLimit = (account: AccountConfig) => {
-    markHitLimit(account.id);
-    pushToast({
-      variant: "limit",
-      title: `${dict.toasts.hitLimitMarked} · ${account.label}`,
-      body: account.state.short.resetsAt
-        ? `${dict.accountsSection.unlocksAt} ${formatClockHHMM(
-            new Date(account.state.short.resetsAt),
-          )}`
-        : undefined,
-    });
-  };
-
-  const handleMarkFresh = (account: AccountConfig) => {
-    markFresh(account.id);
-    pushToast({
-      variant: "ready",
-      title: `${dict.toasts.markedFresh} · ${account.label}`,
-    });
-  };
-
   const handleDelete = (account: AccountConfig) => {
     deleteAccount(account.id);
     pushToast({
@@ -252,80 +187,27 @@ export function TrackerPageView() {
     });
   };
 
-  const handleOpenQuickModal = (accountId: string) => {
-    setQuickAccountId(accountId);
-    setQuickModalOpen(true);
-  };
-
-  const handleUpdateQuota = (
-    account: AccountConfig,
-    scope: "short" | "weekly",
-    remainingPct: number | null,
-    options?: { clearHitLimit?: boolean },
-  ) => {
-    updateWindowQuota(account.id, scope, remainingPct, options);
-    pushToast(buildQuotaUpdateToast({ account, scope, remainingPct, locale }));
-  };
-
-  const handleApplySmartBundle = (
-    accountId: string,
-    bundle: ParsedSmartQuotaPaste,
-    forceHitLimit: boolean,
-  ) => {
-    applySmartQuotaBundle(accountId, bundle, {
-      forceHitLimit,
-      syncWeekly: true,
-    });
-    const account = state.accounts.find((a) => a.id === accountId);
-    pushToast(
-      buildSmartBundleToast({ account, bundle, forceHitLimit, locale }),
-    );
-  };
-
-  const handleDownloadedIcs = () => {
-    pushToast({ variant: "ready", title: dict.reminders.icsDownloaded });
-  };
-
-  const effectiveNow = now ?? new Date(state.updatedAt);
-  const availableProviders: ProviderId[] = (
-    ["claude", "chatgpt", "antigravity"] as const
-  ).filter((provider) =>
-    state.accounts.some((account) => account.provider === provider),
-  );
-  const upcomingGlobalResets = getUpcomingGlobalResets(
-    state.globalResets,
-    effectiveNow,
-  );
-  const relaySignal = evaluateRelaySignal(
-    state.accounts,
-    state.globalResets,
-    effectiveNow,
-    selectedAccount?.id ?? null,
-  );
-  const relayNextUpId =
-    relaySignal?.kind === "switch" ? relaySignal.recommended.account.id : null;
-  const bonusAccount = bonusAccountId
-    ? (state.accounts.find((a) => a.id === bonusAccountId) ?? null)
-    : null;
-  const filteredAccounts =
-    providerFilter === "all"
-      ? state.accounts
-      : state.accounts.filter((acc) => acc.provider === providerFilter);
-  const visibleAccounts =
-    filteredAccounts.length > 0 ? filteredAccounts : state.accounts;
-  const effectiveViewMode: AccountsViewMode =
-    state.accounts.length >= 3 ? viewMode : "cards";
-
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
+      <LiveTabTitle
+        accounts={state.accounts}
+        selectedAccountId={state.selectedAccountId}
+      />
+
       <SiteHeader
         locale={locale}
         onChangeLocale={(nextLocale) =>
           updatePreferences({ locale: nextLocale })
         }
-        onOpenAddAccount={handleOpenAdd}
+        onOpenAddAccount={() => {
+          setEditingAccount(null);
+          setAccountModalOpen(true);
+        }}
         syncStatus={liveSync.status}
-        onOpenSync={() => setSyncModalOpen(true)}
+        onOpenSync={() => {
+          setSyncModalMounted(true);
+          setSyncModalOpen(true);
+        }}
       />
 
       {recoveredFromCorruption ? (
@@ -363,347 +245,93 @@ export function TrackerPageView() {
         ) : state.accounts.length === 0 ? (
           <EmptyAccountsState
             dict={dict.accountsSection}
-            onQuickAdd={handleQuickAdd}
+            onQuickAdd={actions.handleQuickAdd}
           />
         ) : (
-          <>
-            <section
-              id="accounts-section"
-              className="flex scroll-mt-4 flex-col gap-3"
-            >
-              <AccountsToolbar
-                accounts={state.accounts}
-                locale={locale}
-                providerFilter={
-                  filteredAccounts.length > 0 ? providerFilter : "all"
-                }
-                viewMode={effectiveViewMode}
-                upcomingGlobalCount={upcomingGlobalResets.length}
-                notificationsEnabled={alerts.alertsEnabled}
-                notificationsInBackground={alerts.backgroundActive}
-                onOpenGlobalResets={() => setGlobalModalOpen(true)}
-                onToggleNotifications={() => {
-                  void alerts.handleToggle();
-                }}
-                onChangeProviderFilter={setProviderFilter}
-                onChangeViewMode={setViewMode}
-                onJumpToSchedule={() => handleJumpToSchedule()}
-              />
-
-              <GlobalResetStrip
-                globalResets={state.globalResets}
-                now={effectiveNow}
-                locale={locale}
-                onManage={() => setGlobalModalOpen(true)}
-              />
-
-              <RelaySignalStrip
-                signal={relaySignal}
-                locale={locale}
-                selectedAccountId={selectedAccount?.id ?? null}
-                onStartAccount={handleOpenAndStart}
-                onSelectAccount={selectAccount}
-              />
-
-              {effectiveViewMode === "compact" ? (
-                <div className="flex flex-col gap-2.5">
-                  {visibleAccounts.map((account) => (
-                    <CompactAccountRow
-                      key={account.id}
-                      account={account}
-                      globalResets={state.globalResets}
-                      now={effectiveNow}
-                      locale={locale}
-                      isSelected={selectedAccount?.id === account.id}
-                      isRelayNextUp={relayNextUpId === account.id}
-                      onSelect={() => selectAccount(account.id)}
-                      onJumpToSchedule={() => handleJumpToSchedule(account.id)}
-                      onOpenAndStart={() => handleOpenAndStart(account)}
-                      onHitLimit={() => handleHitLimit(account)}
-                      onMarkFresh={() => handleMarkFresh(account)}
-                      onSetTime={() => handleOpenQuickModal(account.id)}
-                      onUpdateQuota={(scope, pct) =>
-                        handleUpdateQuota(account, scope, pct)
-                      }
-                      onManageBonusResets={() => setBonusAccountId(account.id)}
-                      onEdit={() => handleOpenEdit(account)}
-                      onDelete={() => setDeletingAccount(account)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {visibleAccounts.map((account) => (
-                    <AccountCard
-                      key={account.id}
-                      account={account}
-                      globalResets={state.globalResets}
-                      now={effectiveNow}
-                      locale={locale}
-                      isSelected={selectedAccount?.id === account.id}
-                      isRelayNextUp={relayNextUpId === account.id}
-                      hasMultipleAccounts={state.accounts.length > 1}
-                      onSelect={() => selectAccount(account.id)}
-                      onJumpToSchedule={() => handleJumpToSchedule(account.id)}
-                      onOpenAndStart={() => handleOpenAndStart(account)}
-                      onHitLimit={() => handleHitLimit(account)}
-                      onMarkFresh={() => handleMarkFresh(account)}
-                      onSetTime={() => handleOpenQuickModal(account.id)}
-                      onUpdateQuota={(scope, pct) =>
-                        handleUpdateQuota(account, scope, pct)
-                      }
-                      onManageBonusResets={() => setBonusAccountId(account.id)}
-                      onManageGlobalResets={() => setGlobalModalOpen(true)}
-                      onDownloadedIcs={handleDownloadedIcs}
-                      onEdit={() => handleOpenEdit(account)}
-                      onDelete={() => setDeletingAccount(account)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {selectedAccount ? (
-              <DayResetChain
-                account={selectedAccount}
-                accounts={state.accounts}
-                globalResets={state.globalResets}
-                preferences={state.preferences}
-                now={effectiveNow}
-                locale={locale}
-                onSelectAccount={selectAccount}
-                onChangeSleepTime={(sleepTime) =>
-                  updatePreferences({ sleepTime })
-                }
-                onManageGlobalResets={() => setGlobalModalOpen(true)}
-                onManageBonusResets={() =>
-                  setBonusAccountId(selectedAccount.id)
-                }
-                onJumpToAccounts={handleJumpToAccounts}
-              />
-            ) : null}
-          </>
+          <TrackerLiveBoard
+            state={state}
+            locale={locale}
+            selectedAccount={selectedAccount}
+            providerFilter={providerFilter}
+            viewMode={viewMode}
+            alertsEnabled={alerts.alertsEnabled}
+            alertsInBackground={alerts.backgroundActive}
+            onToggleAlerts={() => {
+              void alerts.handleToggle();
+            }}
+            onChangeProviderFilter={setProviderFilter}
+            onChangeViewMode={setViewMode}
+            onSelectAccount={selectAccount}
+            onJumpToSchedule={handleJumpToSchedule}
+            onJumpToAccounts={handleJumpToAccounts}
+            onOpenAndStart={actions.handleOpenAndStart}
+            onHitLimit={actions.handleHitLimit}
+            onMarkFresh={actions.handleMarkFresh}
+            onOpenQuickModal={(accountId) => {
+              setModalNow(new Date());
+              setQuickAccountId(accountId);
+              setQuickModalOpen(true);
+            }}
+            onUpdateQuota={actions.handleUpdateQuota}
+            onOpenGlobalModal={() => {
+              setModalNow(new Date());
+              setGlobalModalOpen(true);
+            }}
+            onOpenBonusModal={(accountId) => {
+              setModalNow(new Date());
+              setBonusAccountId(accountId);
+            }}
+            onDownloadedIcs={() =>
+              pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
+            }
+            onEditAccount={(account) => {
+              setEditingAccount(account);
+              setAccountModalOpen(true);
+            }}
+            onDeleteAccount={setDeletingAccount}
+            onChangeSleepTime={(sleepTime) => updatePreferences({ sleepTime })}
+          />
         )}
       </main>
 
       <SiteFooter locale={locale} />
 
-      <AccountFormModal
-        key={editingAccount?.id ?? (accountModalOpen ? "new-open" : "closed")}
-        open={accountModalOpen}
-        onClose={() => setAccountModalOpen(false)}
-        locale={locale}
-        editingAccount={editingAccount}
-        onSave={handleSaveAccount}
-      />
-
-      <QuickInputDialog
-        key={`${quickAccountId ?? "none"}-${quickModalOpen ? "open" : "closed"}`}
-        open={quickModalOpen}
-        onClose={() => setQuickModalOpen(false)}
-        locale={locale}
-        now={effectiveNow}
-        account={
-          state.accounts.find((a) => a.id === quickAccountId) ?? selectedAccount
-        }
-        onStartFromTime={(accId, startedAt, markHitLimit, remainingPct) => {
-          const result = startShortWindow(accId, startedAt, {
-            syncWeekly: true,
-            markHitLimit,
-            remainingPct,
-          });
-          const acc = state.accounts.find((a) => a.id === accId);
-          pushToast({
-            variant: markHitLimit || remainingPct === 0 ? "limit" : "ready",
-            title: `${dict.toasts.resetUpdated}${acc ? ` · ${acc.label}` : ""}`,
-            body: result
-              ? `${dict.accountsSection.resetsAt} ${formatClockHHMM(result.resetsAt)}${
-                  typeof remainingPct === "number"
-                    ? ` · ${remainingPct}% ${dict.quota.leftSuffix}`
-                    : ""
-                }`
-              : undefined,
-          });
-        }}
-        onApplyPlatformReset={(
-          accId,
-          resetsAt,
-          scope,
-          markHitLimit,
-          remainingPct,
-        ) => {
-          applyPlatformReset(accId, resetsAt, {
-            scope,
-            markHitLimit,
-            syncWeekly: true,
-            remainingPct,
-          });
-          const acc = state.accounts.find((a) => a.id === accId);
-          const formattedReset =
-            scope === "weekly"
-              ? formatWeekdayClock(resetsAt, locale)
-              : formatClockHHMM(resetsAt);
-          pushToast({
-            variant: markHitLimit || remainingPct === 0 ? "limit" : "ready",
-            title: `${dict.toasts.resetUpdated}${acc ? ` · ${acc.label}` : ""}`,
-            body: `${dict.accountsSection.resetsAt} ${formattedReset}${
-              typeof remainingPct === "number"
-                ? ` · ${remainingPct}% ${dict.quota.leftSuffix}`
-                : ""
-            }`,
-          });
-        }}
-        onApplySmartBundle={handleApplySmartBundle}
-        onUpdateQuota={(accId, scope, remainingPct, options) => {
-          const acc = state.accounts.find((a) => a.id === accId);
-          if (acc) {
-            handleUpdateQuota(acc, scope, remainingPct, options);
-          } else {
-            updateWindowQuota(accId, scope, remainingPct, options);
-          }
-        }}
-        onClearWeekly={(accId) => {
-          clearWeeklyWindow(accId);
-          pushToast({
-            variant: "info",
-            title: dict.toasts.weeklyCleared,
-          });
-        }}
-      />
-      <GlobalResetModal
-        key={globalModalOpen ? "global-open" : "global-closed"}
-        open={globalModalOpen}
-        onClose={() => setGlobalModalOpen(false)}
-        locale={locale}
-        now={effectiveNow}
-        availableProviders={availableProviders}
-        defaultProvider={
-          selectedAccount?.provider ?? availableProviders[0] ?? null
-        }
-        globalResets={state.globalResets}
-        onAddGlobalReset={(draft) => {
-          const outcome = addGlobalReset(draft);
-          if (outcome.limitReached) {
-            pushToast({
-              variant: "limit",
-              title: dict.toasts.globalResetLimitReached,
-            });
-            return;
-          }
-          pushToast({ variant: "ready", title: dict.toasts.globalResetAdded });
-        }}
-        onDeleteGlobalReset={(eventId) => {
-          deleteGlobalReset(eventId);
-          pushToast({ variant: "info", title: dict.toasts.globalResetDeleted });
-        }}
-      />
-
-      <AccountBonusResetModal
-        key={bonusAccount ? `bonus-${bonusAccount.id}` : "bonus-closed"}
-        open={Boolean(bonusAccount)}
-        onClose={() => setBonusAccountId(null)}
-        locale={locale}
-        now={effectiveNow}
-        account={bonusAccount}
-        onAddBonusReset={(accId, draft) => {
-          const outcome = addAccountBonusReset(accId, draft);
-          if (outcome.limitReached) {
-            pushToast({
-              variant: "limit",
-              title: dict.toasts.bonusResetLimitReached,
-            });
-            return;
-          }
-          pushToast({ variant: "ready", title: dict.toasts.bonusResetAdded });
-        }}
-        onMarkUsed={(accId, bonusId) => {
-          markBonusResetUsed(accId, bonusId);
-          pushToast({ variant: "info", title: dict.toasts.bonusResetUsed });
-        }}
-        onDeleteBonusReset={(accId, bonusId) => {
-          deleteAccountBonusReset(accId, bonusId);
-          pushToast({ variant: "info", title: dict.toasts.bonusResetDeleted });
-        }}
-      />
-
-      <DeleteAccountDialog
-        account={deletingAccount}
-        locale={locale}
-        onClose={() => setDeletingAccount(null)}
-        onConfirm={handleDelete}
-      />
-      <LiveSyncModal
-        open={syncModalOpen}
-        onClose={() => setSyncModalOpen(false)}
-        locale={locale}
+      <TrackerModals
         state={state}
-        configured={liveSync.configured}
-        session={liveSync.session}
-        status={liveSync.status}
-        syncActivity={liveSync.syncActivity}
-        syncTimestamps={liveSync.syncTimestamps}
-        pendingConflict={liveSync.pendingConflict}
-        onEnableLiveSync={async () => {
-          const ok = await liveSync.enableLiveSync();
-          if (ok) {
-            pushToast({ variant: "ready", title: dict.toasts.syncEnabled });
-          }
-          return ok;
-        }}
-        onJoinRoom={async (raw) => {
-          const outcome = await liveSync.joinRoomByInput(raw);
-          if (outcome === "joined") {
-            pushToast({ variant: "ready", title: dict.toasts.syncJoined });
-          }
-          return outcome;
-        }}
-        onResolveConflict={async (choice) => {
-          const ok = await liveSync.resolveConflict(choice);
-          if (ok) {
-            pushToast({ variant: "ready", title: dict.toasts.syncJoined });
-          }
-          return ok;
-        }}
-        onPullNow={async () => {
-          const outcome = await liveSync.pullNow();
-          if (outcome === "pulled") {
-            pushToast({ variant: "ready", title: dict.toasts.syncPulled });
-          } else if (outcome === "up_to_date" || outcome === "empty") {
-            pushToast({ variant: "info", title: dict.toasts.syncUpToDate });
-          } else {
-            pushToast({
-              variant: "limit",
-              title: dict.toasts.syncActionFailed,
-            });
-          }
-          return outcome;
-        }}
-        onPushNow={async () => {
-          const outcome = await liveSync.pushNow();
-          if (outcome === "pushed") {
-            pushToast({ variant: "ready", title: dict.toasts.syncPushed });
-          } else {
-            pushToast({
-              variant: "limit",
-              title: dict.toasts.syncActionFailed,
-            });
-          }
-          return outcome;
-        }}
-        onDisconnect={() => {
-          liveSync.disconnect();
-          pushToast({ variant: "info", title: dict.toasts.syncDisconnected });
-        }}
-        onImportState={(next) => {
-          replaceState({
-            ...next,
-            updatedAt: new Date().toISOString(),
-          });
-          pushToast({ variant: "ready", title: dict.toasts.backupImported });
-        }}
-        onExportSuccess={() => {
-          pushToast({ variant: "ready", title: dict.toasts.backupExported });
-        }}
+        locale={locale}
+        modalNow={modalNow}
+        selectedAccount={selectedAccount}
+        availableProviders={availableProviders}
+        accountModalOpen={accountModalOpen}
+        editingAccount={editingAccount}
+        deletingAccount={deletingAccount}
+        quickModalOpen={quickModalOpen}
+        quickAccountId={quickAccountId}
+        globalModalOpen={globalModalOpen}
+        bonusAccount={bonusAccount}
+        syncModalOpen={syncModalOpen}
+        syncModalMounted={syncModalMounted}
+        liveSync={liveSync}
+        pushToast={pushToast}
+        onCloseAccountModal={() => setAccountModalOpen(false)}
+        onSaveAccount={handleSaveAccount}
+        onCloseDeleteModal={() => setDeletingAccount(null)}
+        onConfirmDelete={handleDelete}
+        onCloseQuickModal={() => setQuickModalOpen(false)}
+        onStartFromTime={actions.handleStartFromTime}
+        onApplyPlatformReset={actions.handleApplyPlatformReset}
+        onApplySmartBundle={actions.handleApplySmartBundle}
+        onUpdateQuotaById={actions.handleUpdateQuotaById}
+        onClearWeekly={actions.handleClearWeekly}
+        onCloseGlobalModal={() => setGlobalModalOpen(false)}
+        onAddGlobalReset={addGlobalReset}
+        onDeleteGlobalReset={deleteGlobalReset}
+        onCloseBonusModal={() => setBonusAccountId(null)}
+        onAddBonusReset={addAccountBonusReset}
+        onMarkBonusUsed={markBonusResetUsed}
+        onDeleteBonusReset={deleteAccountBonusReset}
+        onCloseSyncModal={() => setSyncModalOpen(false)}
+        onReplaceState={replaceState}
       />
     </div>
   );

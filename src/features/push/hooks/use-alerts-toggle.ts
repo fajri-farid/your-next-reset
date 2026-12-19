@@ -21,11 +21,11 @@ import { usePushScheduleSync } from "./use-push-schedule-sync";
 export function useAlertsToggle(input: {
   state: AppStateV1;
   hydrated: boolean;
-  now: Date | null;
+  now?: Date | null;
   session: SyncSession | null;
   pushToast: (toast: ToastInput) => void;
 }) {
-  const { state, hydrated, now, session, pushToast } = input;
+  const { state, hydrated, now = null, session, pushToast } = input;
   const syncSecretKey = session?.secretKey ?? null;
   const locale = state.preferences.locale;
   const dict = getDictionary(locale);

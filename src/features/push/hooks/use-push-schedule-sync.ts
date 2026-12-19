@@ -71,8 +71,12 @@ export function usePushScheduleSync(input: {
     );
   }, [deviceSubscribed, state.accounts, state.globalResets, state.preferences.locale]);
 
+  const hasSession = Boolean(session);
+  const sessionCloudMs = session?.lastCloudUpdatedAtMs ?? 0;
+  const sessionSyncedFingerprint = session?.lastSyncedFingerprint ?? null;
+
   useEffect(() => {
-    if (!hydrated || !identity || (!deviceSubscribed && !session)) return;
+    if (!hydrated || !identity || (!deviceSubscribed && !hasSession)) return;
     let disposed = false;
     let pending = true;
     let retries = 0;
@@ -87,9 +91,12 @@ export function usePushScheduleSync(input: {
         now: new Date(),
       });
       // Use the shared checkpoint for synced snapshots, even on a slow device clock.
-      const cloud = session?.lastCloudUpdatedAtMs ?? 0;
-      const synced = cloud && session?.lastSyncedFingerprint === computeSyncedPayloadFingerprint(state);
-      const stateUpdatedAtMs = synced ? cloud : Math.max(Date.parse(state.updatedAt) || 0, cloud + 1);
+      const synced =
+        sessionCloudMs > 0 &&
+        sessionSyncedFingerprint === computeSyncedPayloadFingerprint(state);
+      const stateUpdatedAtMs = synced
+        ? sessionCloudMs
+        : Math.max(Date.parse(state.updatedAt) || 0, sessionCloudMs + 1);
       const fingerprint = [identity.roomTag, stateUpdatedAtMs, fingerprintPushSchedule(notices)].join("|");
       if (fingerprint === lastUploadRef.current) return;
 
@@ -126,7 +133,17 @@ export function usePushScheduleSync(input: {
       document.removeEventListener("visibilitychange", flushHidden);
       window.removeEventListener("pagehide", upload);
     };
-  }, [deviceSubscribed, hydrated, identity, session, state, visibleTick, subId]);
+  }, [
+    deviceSubscribed,
+    hasSession,
+    hydrated,
+    identity,
+    sessionCloudMs,
+    sessionSyncedFingerprint,
+    state,
+    subId,
+    visibleTick,
+  ]);
 
   return !!subId && confirmedSub === subId;
 }

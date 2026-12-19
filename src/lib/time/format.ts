@@ -22,17 +22,52 @@ export function parseClockHHMM(
   return { hours, minutes };
 }
 
-/**
- * Formats a `Date` as 24-hour `HH:MM` (using the browser's local timezone by default).
- */
-export function formatClockHHMM(date: Date, timeZone?: string): string {
+const MAX_CACHED_CLOCK_FORMATTERS = 32;
+const clockFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const weekdayFormatterCache = new Map<"en" | "id", Intl.DateTimeFormat>();
+
+function getClockFormatter(timeZone?: string): Intl.DateTimeFormat {
+  const key = timeZone ?? "__local__";
+  const cached = clockFormatterCache.get(key);
+  if (cached) return cached;
+
   const formatter = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
     ...(timeZone ? { timeZone } : {}),
   });
-  return formatter.format(date);
+  // Bound cache size in case callers pass arbitrary IANA timezone strings.
+  if (clockFormatterCache.size >= MAX_CACHED_CLOCK_FORMATTERS) {
+    clockFormatterCache.clear();
+  }
+  clockFormatterCache.set(key, formatter);
+  return formatter;
+}
+
+function getWeekdayFormatter(locale: "en" | "id"): Intl.DateTimeFormat {
+  const cached = weekdayFormatterCache.get(locale);
+  if (cached) return cached;
+
+  const formatter = new Intl.DateTimeFormat(
+    locale === "id" ? "id-ID" : "en-US",
+    {
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    },
+  );
+  weekdayFormatterCache.set(locale, formatter);
+  return formatter;
+}
+
+/**
+ * Formats a `Date` as 24-hour `HH:MM` (using the browser's local timezone by default).
+ * Reuses cached `Intl.DateTimeFormat` instances so 1-second UI ticks avoid allocations.
+ */
+export function formatClockHHMM(date: Date, timeZone?: string): string {
+  return getClockFormatter(timeZone).format(date);
 }
 
 /**
@@ -43,12 +78,7 @@ export function formatWeekdayClock(
   date: Date,
   locale: "en" | "id" = "en",
 ): string {
-  return new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
+  return getWeekdayFormatter(locale).format(date);
 }
 
 /**
@@ -114,4 +144,14 @@ export function formatDurationShort(
 export function toDateTimeLocalValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Converts an ISO timestamp into `<input type="datetime-local">` format,
+ * returning an empty string for absent or invalid values.
+ */
+export function isoToDateTimeLocalValue(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime()) ? "" : toDateTimeLocalValue(parsed);
 }

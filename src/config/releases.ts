@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.6.0";
+export const CURRENT_VERSION = "0.6.1";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,46 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.6.0",
+    version: "0.6.1",
     date: "2026-12-19",
     isLatest: true,
+    en: {
+      summary:
+        "Make YourNextReset feel lighter all day, steadier across synced devices, and cleaner when sharing links or recovering from page errors.",
+      added: [
+        "If a page runs into an error or you open an unknown link, a clean recovery screen now lets you retry or jump straight back to the tracker or Pocket while your saved timers stay safe.",
+        "Sharing links to Pocket or Changelog now shows page-specific titles and descriptions.",
+      ],
+      improved: [
+        "Live 1-second countdowns now update only the active timer area instead of refreshing the whole screen, and the Live Sync QR view only loads when you open Sync.",
+        "Live Sync now keeps its connection steady when you update timers or pull changes instead of reconnecting in the background.",
+      ],
+      fixed: [
+        "The summary count in the Pocket header now accounts for active Global Reset schedules.",
+        "Offline edits stay protected from early overwrites while reconnecting, and clicking Disconnect during a sync no longer revives the old session.",
+      ],
+    },
+    id: {
+      summary:
+        "Buat YourNextReset terasa lebih ringan seharian, lebih stabil lintas perangkat, dan lebih rapi saat berbagi tautan atau memulihkan kendala halaman.",
+      added: [
+        "Jika halaman mengalami kendala atau tautan tidak ditemukan, kini muncul layar pemulihan yang jelas dengan tombol kembali ke tracker atau Pocket sementara timer lokal tetap aman.",
+        "Membagikan tautan Pocket atau Changelog kini menampilkan judul dan keterangan yang sesuai dengan halamannya.",
+      ],
+      improved: [
+        "Hitung mundur 1-detik kini hanya memperbarui area kartu dan jadwal aktif tanpa memuat ulang seluruh halaman, dan tampilan QR Live Sync baru dimuat saat kamu membuka Sinkron.",
+        "Live Sync kini menjaga koneksi tetap stabil saat kamu memperbarui timer atau menarik data tanpa menyambung ulang di belakang layar.",
+      ],
+      fixed: [
+        "Ringkasan status akun di bar atas Pocket kini ikut memperhitungkan jadwal Global Reset yang aktif.",
+        "Perubahan saat offline lebih aman dari timpaan dini saat menyambung kembali, dan menekan Putuskan saat sinkron berjalan tidak lagi menghidupkan ulang sesi lama.",
+      ],
+    },
+  },
+  {
+    version: "0.6.0",
+    date: "2026-12-19",
+    isLatest: false,
     en: {
       summary:
         "Get reset alerts on your phone and computer even when YourNextReset is closed.",

@@ -11,6 +11,7 @@ import { formatClockHHMM } from "@/lib/time/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const NOTIF_STORAGE_KEY = "yournextreset:browser-notif:v1";
+const INTERNAL_POLL_MS = 5_000;
 
 export type NotificationToggleOutcome =
   | "enabled"
@@ -38,8 +39,20 @@ export function useBrowserNotifications(
 ) {
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [internalNow, setInternalNow] = useState<Date | null>(null);
   const prevStatusRef = useRef<Map<string, DerivedWindowStatus>>(new Map());
   const seededRef = useRef(false);
+
+  // When callers omit a parent 1-second clock, run a lightweight 5s check only while enabled.
+  useEffect(() => {
+    if (now !== null || !enabled) return;
+    const tick = () => setInternalNow(new Date());
+    tick();
+    const id = setInterval(tick, INTERNAL_POLL_MS);
+    return () => clearInterval(id);
+  }, [enabled, now]);
+
+  const activeNow = now ?? internalNow;
 
   useEffect(() => {
     const canNotify = isNotificationSupported();
@@ -96,7 +109,7 @@ export function useBrowserNotifications(
     }, [enabled]);
 
   useEffect(() => {
-    if (!now || !enabled || !isNotificationSupported()) {
+    if (!activeNow || !enabled || !isNotificationSupported()) {
       return;
     }
     if (window.Notification.permission !== "granted") {
@@ -107,7 +120,7 @@ export function useBrowserNotifications(
     const nextMap = new Map<string, DerivedWindowStatus>();
 
     for (const account of accounts) {
-      const derived = deriveAccountAvailability(account, undefined, now);
+      const derived = deriveAccountAvailability(account, undefined, activeNow);
       nextMap.set(account.id, derived.status);
 
       if (!seededRef.current) continue;
@@ -137,7 +150,7 @@ export function useBrowserNotifications(
 
     prevStatusRef.current = nextMap;
     seededRef.current = true;
-  }, [accounts, enabled, locale, now, suppressed]);
+  }, [accounts, activeNow, enabled, locale, suppressed]);
 
   return {
     supported,

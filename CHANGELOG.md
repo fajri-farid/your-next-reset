@@ -4,6 +4,27 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-19
+
+Buat **YourNextReset** terasa lebih ringan dipakai seharian, lebih stabil saat sinkron lintas perangkat, dan lebih rapi saat tautan dibagikan atau terjadi kendala halaman.
+
+### Ditambahkan
+
+- **Halaman Pemulihan & 404 yang Rapi**: Jika terjadi kendala tak terduga atau tautan yang dibuka tidak ditemukan, kini muncul layar pemulihan yang jelas dengan tombol langsung kembali ke **Tracker** atau **Pocket** tanpa kehilangan timer yang tersimpan di perangkat.
+- **Pratinjau Tautan Khusus `/pocket` & `/changelog`**: Membagikan tautan **Pocket** atau **Changelog** kini menampilkan judul dan keterangan yang sesuai dengan halamannya.
+
+### Ditingkatkan
+
+- **Tampilan Timer Lebih Ringan di HP & Laptop**: Hitung mundur 1-detik kini hanya memperbarui area kartu dan jadwal aktif tanpa memuat ulang seluruh halaman, sementara tampilan QR **Live Sync** baru dimuat saat kamu membuka **Sinkron**.
+- **Koneksi Live Sync Lebih Tenang**: Memperbarui timer atau menarik data kini tidak lagi memutus lalu menyambungkan ulang koneksi **Live Sync** di belakang layar.
+
+### Diperbaiki
+
+- **Ringkasan Pocket Ikut Menghitung Global Reset**: Jumlah status akun di bar atas **Pocket** kini ikut memperhitungkan jadwal **Global Reset** yang aktif.
+- **Keamanan Edit Offline & Putus Sesi Live Sync**: Perubahan lokal saat sinyal sempat putus terlindungi agar tidak tertimpa lebih awal saat menyambung kembali, dan menekan **Putuskan** saat proses sinkron berjalan tidak lagi menghidupkan ulang sesi lama.
+
+[Bandingkan v0.6.0 dan v0.6.1](https://github.com/fajri-farid/your-next-reset/compare/v0.6.0...v0.6.1)
+
 ## [0.6.0] - 2026-12-19
 
 Dapatkan notif reset di HP dan laptop walau **YourNextReset** sedang ditutup.

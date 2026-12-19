@@ -35,6 +35,9 @@ jobs:
       - name: Public repo security check
         run: pnpm security:check
 
+      - name: Dependency vulnerability audit
+        run: pnpm audit --audit-level=high
+
       - name: TypeScript typecheck
         run: pnpm typecheck
 
@@ -46,3 +49,6 @@ jobs:
 
       - name: Production build
         run: pnpm build
+
+      - name: Production E2E smoke test
+        run: pnpm test:e2e:smoke

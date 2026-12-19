@@ -138,6 +138,7 @@ export async function subscribeToEncryptedRoom(
   ]);
 
   let cancelled = false;
+  let decryptSeq = 0;
 
   const unsubscribe = onSnapshot(
     doc(db, SYNC_COLLECTION, credentials.roomId),
@@ -154,10 +155,12 @@ export async function subscribeToEncryptedRoom(
       const iv = typeof data.iv === "string" ? data.iv : "";
       const updatedAtMs =
         typeof data.updatedAtMs === "number" ? data.updatedAtMs : Date.now();
+      const seq = ++decryptSeq;
 
       void decryptStatePayload(ciphertext, iv, credentials.secretKey).then(
         (decrypted) => {
-          if (cancelled) return;
+          // Drop stale out-of-order decrypt completions if a newer snapshot arrived first.
+          if (cancelled || seq !== decryptSeq) return;
           if (!decrypted) {
             callbacks.onDecryptError();
             return;
