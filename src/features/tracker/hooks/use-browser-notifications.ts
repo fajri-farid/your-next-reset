@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AccountConfig,
   DerivedWindowStatus,
 } from "@/features/accounts/types";
 import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
 import { getDictionary, type Locale } from "@/lib/i18n";
+import { showAppNotification } from "@/lib/notifications/service-worker";
 import { formatClockHHMM } from "@/lib/time/format";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const NOTIF_STORAGE_KEY = "yournextreset:browser-notif:v1";
 
@@ -22,13 +23,18 @@ function isNotificationSupported(): boolean {
 }
 
 /**
- * Opt-in desktop browser notifications that alert users when an active or cooldown
- * quota window transitions to `READY` or enters `RESET_SOON` while the tab is open.
+ * Opt-in in-tab notifications that alert users when an active or cooldown quota window
+ * transitions to `READY` or enters `RESET_SOON` while the page is open.
+ *
+ * Notifications are posted through the service worker so they also appear on iOS
+ * home-screen apps and Android. Pass `suppressed` while background push alerts are
+ * active on this device to avoid showing the same alert twice.
  */
 export function useBrowserNotifications(
   accounts: AccountConfig[],
   now: Date | null,
   locale: Locale,
+  suppressed = false,
 ) {
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
@@ -108,8 +114,11 @@ export function useBrowserNotifications(
       const prevStatus = prevStatusRef.current.get(account.id);
       if (!prevStatus || prevStatus === derived.status) continue;
 
+      // Still track transitions while suppressed so re-enabling never replays old alerts.
+      if (suppressed) continue;
+
       if (derived.status === "READY") {
-        new window.Notification(`${account.label} ${dict.notifReadyTitle}`, {
+        void showAppNotification(`${account.label} ${dict.notifReadyTitle}`, {
           body: dict.notifReadyBody,
           tag: `nextreset-ready-${account.id}`,
         });
@@ -117,7 +126,7 @@ export function useBrowserNotifications(
         const resetClock = derived.shortDerived.resetsAt
           ? formatClockHHMM(derived.shortDerived.resetsAt)
           : "";
-        new window.Notification(`${account.label} ${dict.notifSoonTitle}`, {
+        void showAppNotification(`${account.label} ${dict.notifSoonTitle}`, {
           body: resetClock
             ? `${dict.notifSoonBodyPrefix} ${resetClock}`
             : dict.notifSoonTitle,
@@ -128,7 +137,7 @@ export function useBrowserNotifications(
 
     prevStatusRef.current = nextMap;
     seededRef.current = true;
-  }, [accounts, enabled, locale, now]);
+  }, [accounts, enabled, locale, now, suppressed]);
 
   return {
     supported,

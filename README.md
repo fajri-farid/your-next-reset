@@ -22,7 +22,7 @@
   <img src="./docs/screenshots/home-desktop-light.png" alt="Tampilan utama YourNextReset dalam Mode Terang menampilkan 4 akun AI (Claude Code, Codex, Antigravity Pro, Claude Personal) lintas status ACTIVE, HIT LIMIT, RESET SOON, dan READY beserta Global Reset, Banked/Voucher, Mode Pocket, dan Jadwal Hari Ini" width="100%" />
 </p>
 
-Kalau sehari-hari gonta-ganti beberapa akun dan agen AI (seperti **Claude Code**, **Codex / ChatGPT**, maupun **Gemini Antigravity**), pasti sering bingung: *tadi mulai sesi jam berapa, sisa berapa lama lagi sampai limit terbuka, masih keburu berapa sesi sebelum tidur, atau ada global reset dan voucher yang lebih dekat?*
+Kalau sehari-hari gonta-ganti beberapa akun dan agen AI (seperti **Claude Code**, **Codex / ChatGPT**, maupun **Gemini Antigravity**), pasti sering bingung: _tadi mulai sesi jam berapa, sisa berapa lama lagi sampai limit terbuka, masih keburu berapa sesi sebelum tidur, atau ada global reset dan voucher yang lebih dekat?_
 
 **YourNextReset** merangkum semua hitung mundur, jadwal sesi hari ini, pengingat reset, hingga mode cepat **Pocket** di satu tempat. Cukup buka di browser. Tidak perlu bikin akun, dan tidak perlu menghubungkan login AI kamu.
 
@@ -32,7 +32,7 @@ Kalau sehari-hari gonta-ganti beberapa akun dan agen AI (seperti **Claude Code**
 
 ### Pantau Kuota & Jadwal Harian
 
-- **Banyak akun dalam satu layar:** Kelola satu atau lebih akun **Claude**, **ChatGPT**, dan **Gemini Antigravity** dengan aturan 5-jam & 7-hari yang bebas disesuaikan (durasi, pembulatan jam, mode *tunggu chat berikutnya* atau *jalan otomatis*, hingga tautan buka cepat `https://`). Saat akun sudah 3 atau lebih, otomatis muncul **filter platform**, tampilan **Daftar ringkas**, dan pintasan 1-klik ke **Jadwal Hari Ini**.
+- **Banyak akun dalam satu layar:** Kelola satu atau lebih akun **Claude**, **ChatGPT**, dan **Gemini Antigravity** dengan aturan 5-jam & 7-hari yang bebas disesuaikan (durasi, pembulatan jam, mode _tunggu chat berikutnya_ atau _jalan otomatis_, hingga tautan buka cepat `https://`). Saat akun sudah 3 atau lebih, otomatis muncul **filter platform**, tampilan **Daftar ringkas**, dan pintasan 1-klik ke **Jadwal Hari Ini**.
 - **Empat status jujur, tanpa timer palsu:** Langsung kelihatan akun mana yang `READY`, `ACTIVE`, `RESET SOON` (kurang dari 30 menit lagi), atau `HIT LIMIT`. Begitu waktu habis, status kembali ke `READY` menunggu kamu mulai chat lagi, bukan jalan ulang sendiri.
 - **Input cepat & Smart Paste:** Mulai timer lewat **Buka & Mulai** atau **Mulai Timer**. Kalau sudah telanjur chat atau kena limit, buka **Atur Jam** lalu tempel teks reset dari aplikasi AI (misalnya `Resets in 2h 15m`, `Reset jam 16:00`, atau `Resets Thu 10:00 AM`), pilih waktu mulai cepat (`Baru saja`, `15m lalu`, `30m lalu`, `1j lalu`), atau atur tanggal **Reset 7-Hari** langsung.
 - **Jadwal sesi sampai Batas tidur:** Lihat berapa sesi reset yang masih muat sebelum **Batas tidur** kamu, lengkap dengan tab per akun dan penanda jeda saat sesi mulai terlambat. Jika sesi berikutnya bergeser, seluruh sisa jadwal hari ini otomatis ikut menyesuaikan.
@@ -41,7 +41,7 @@ Kalau sehari-hari gonta-ganti beberapa akun dan agen AI (seperti **Claude Code**
 ### Mode Pocket, Pengingat & Lintas Perangkat
 
 - **Mode Pocket (`/pocket`) untuk HP & jendela mini desktop:** Klik **Pocket** di header untuk tampilan ringkas yang ramah jempol, atau klik ikon panah di sebelahnya pada desktop untuk membukanya sebagai jendela mini mengambang di samping layar kerja. Setiap kartu menampilkan status, hitung mundur besar, bilah progres sesi, jam reset, jadwal 7-hari, dan aksi 1-ketuk (**Mulai Timer**, **Kena Limit**, **Sudah siap**, **Reset timer**, **Atur Jam**), ditambah tombol **Segarkan** 2-arah dan **Jaga layar tetap menyala** (ikon cangkir) untuk mode jam meja.
-- **Pengingat kalender 1-klik & notifikasi browser:** Klik ikon kalender di kartu akun aktif atau limit untuk menjadwalkan pengingat ke **Google Calendar** atau mengunduh **Apple / Outlook (`.ics`)** agar alarm HP tetap berbunyi meski browser ditutup dan offline. Di desktop, aktifkan **Notifikasi** di atas daftar akun untuk peringatan otomatis saat kuota kembali `READY` atau memasuki `RESET SOON`.
+- **Pengingat kalender 1-klik & notifikasi browser:** Klik ikon kalender di kartu akun aktif atau limit untuk menjadwalkan pengingat ke **Google Calendar** atau mengunduh **Apple / Outlook (`.ics`)** agar alarm HP tetap berbunyi meski browser ditutup dan offline. Aktifkan **Notifikasi** di atas daftar akun untuk peringatan otomatis saat kuota kembali `READY` atau memasuki `RESET SOON`. Jika deployment memasang Web Push, notif juga datang saat aplikasi ditutup (5 menit sebelum reset, saat siap, global reset, bonus reset, dan voucher yang akan hangus), termasuk di iPhone setelah ditambahkan ke Layar Utama.
 - **Live Sync lintas perangkat (opsional, tanpa login):** Hubungkan laptop, HP, dan perangkat lain lewat **QR Code**, tautan (`#sync=...`), atau **Kode Sync** dari menu **Sinkron**. Data terenkripsi langsung di browser (`AES-256-GCM`), dilengkapi pilihan aman agar data tidak tertimpa saat pertama gabung, tombol manual **Ambil terbaru** & **Kirim data ini**, jam asli **Terakhir dikirim** & **Terakhir sinkron**, serta **Ekspor / Impor** cadangan offline.
 - **PWA, Mode Terang/Gelap & Bilingual EN/ID:** Bisa dipasang ke layar utama HP atau desktop sebagai aplikasi (PWA) dengan favicon adaptif mengikuti tema. Bebas ganti antara **Mode Terang** (krem hangat) dan **Mode Gelap**, pilih bahasa **English** atau **Bahasa Indonesia**, plus pantau hitung mundur langsung di judul tab browser.
 
@@ -130,15 +130,15 @@ Kalau sehari-hari gonta-ganti beberapa akun dan agen AI (seperti **Claude Code**
 
 Pilih cara pakai yang paling cocok. Keduanya **tanpa login** dan **tanpa cookie akun AI**:
 
-| Aspek | Mode Lokal *(default)* | Live Sync *(opsional)* |
-| --- | --- | --- |
-| **Cocok untuk** | Dipakai di satu browser / satu perangkat saja | Pindah-pindah antara **Laptop ↔ HP ↔ PC lain** secara langsung |
-| **Setup** | Nol setup, langsung pakai | Klik **Sinkron → Mulai di sini**, lalu scan QR di HP |
-| **Tempat data disimpan** | 100% di browser kamu sendiri | Di browser + salinan terenkripsi (`AES-256-GCM`) di Firebase Firestore |
-| **Kunci enkripsi** | Tidak perlu | Hanya ada di perangkat kamu (tidak pernah dikirim ke Firebase) |
-| **Kontrol & status sync** | Otomatis tersimpan lokal | Live otomatis (jeda hemat di background), plus tombol **Ambil terbaru** / **Kirim data ini**, **Segarkan** 2-arah di Pocket, serta jam asli **Terakhir dikirim** & **Terakhir sinkron** |
-| **Saat gabung / offline** | Tetap jalan normal | Bebas pilih data ruang atau perangkat saat pertama gabung; tetap jalan offline dan otomatis sinkron begitu koneksi kembali |
-| **Pindah / backup manual** | Bisa pakai **Ekspor** & **Impor** file cadangan | Bisa pakai **Ekspor** & **Impor** file cadangan |
+| Aspek                      | Mode Lokal _(default)_                          | Live Sync _(opsional)_                                                                                                                                                                  |
+| -------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cocok untuk**            | Dipakai di satu browser / satu perangkat saja   | Pindah-pindah antara **Laptop ↔ HP ↔ PC lain** secara langsung                                                                                                                          |
+| **Setup**                  | Nol setup, langsung pakai                       | Klik **Sinkron → Mulai di sini**, lalu scan QR di HP                                                                                                                                    |
+| **Tempat data disimpan**   | 100% di browser kamu sendiri                    | Di browser + salinan terenkripsi (`AES-256-GCM`) di Firebase Firestore                                                                                                                  |
+| **Kunci enkripsi**         | Tidak perlu                                     | Hanya ada di perangkat kamu (tidak pernah dikirim ke Firebase)                                                                                                                          |
+| **Kontrol & status sync**  | Otomatis tersimpan lokal                        | Live otomatis (jeda hemat di background), plus tombol **Ambil terbaru** / **Kirim data ini**, **Segarkan** 2-arah di Pocket, serta jam asli **Terakhir dikirim** & **Terakhir sinkron** |
+| **Saat gabung / offline**  | Tetap jalan normal                              | Bebas pilih data ruang atau perangkat saat pertama gabung; tetap jalan offline dan otomatis sinkron begitu koneksi kembali                                                              |
+| **Pindah / backup manual** | Bisa pakai **Ekspor** & **Impor** file cadangan | Bisa pakai **Ekspor** & **Impor** file cadangan                                                                                                                                         |
 
 > **Catatan keamanan:** YourNextReset dibuat secara independen (tidak berafiliasi dengan Anthropic, OpenAI, maupun Google) dan tidak pernah meminta password, cookie sesi, atau API key akun AI kamu.
 
@@ -146,7 +146,7 @@ Pilih cara pakai yang paling cocok. Keduanya **tanpa login** dan **tanpa cookie 
 
 ## Jalankan di Komputer Sendiri
 
-**Teknologi:** Next.js (App Router) · React · TypeScript · Tailwind CSS v4 · `lucide-react` · Firebase Firestore *(opsional)* · `uqr` · Vercel Analytics · Vitest
+**Teknologi:** Next.js (App Router) · React · TypeScript · Tailwind CSS v4 · `lucide-react` · Firebase Firestore _(opsional)_ · `uqr` · Vercel Analytics · Vitest
 
 **Prasyarat:** Node.js 20+ dan `pnpm`.
 
@@ -159,6 +159,8 @@ pnpm dev
 Buka [http://localhost:3000](http://localhost:3000) di browser (mode cepat tersedia di `/pocket` dan catatan rilis di `/changelog`).
 
 > **Ingin menyalakan Live Sync lintas perangkat?** Ikuti panduan setup Firebase di [docs/setup-firebase-live-sync.id.md](./docs/setup-firebase-live-sync.id.md) ([English version](./docs/setup-firebase-live-sync.md)). Jika 4 variabel `NEXT_PUBLIC_FIREBASE_*` dikosongkan, aplikasi tetap berjalan normal 100% lokal.
+>
+> **Ingin notif tetap datang saat aplikasi ditutup?** Ikuti panduan Web Push di [docs/setup-web-push.id.md](./docs/setup-web-push.id.md) ([English version](./docs/setup-web-push.md)). Tanpa variabel push, **Notifikasi** tetap bekerja selama tab terbuka.
 
 ```bash
 pnpm ci:local        # Jalankan seluruh pengecekan sekaligus

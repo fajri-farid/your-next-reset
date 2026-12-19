@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.5.1";
+export const CURRENT_VERSION = "0.6.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,42 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "0.6.0",
+    date: "2026-12-19",
+    isLatest: true,
+    en: {
+      summary:
+        "Get reset alerts on your phone and computer even when YourNextReset is closed.",
+      added: [
+        "Tap Alerts to get notified 5 minutes before a session or weekly quota resets, and again when it is ready.",
+        "Alerts also cover global resets, scheduled bonus resets, and unused vouchers that expire within 24 hours.",
+        "With Live Sync on, starting a session on one device schedules alerts for every device in the room that turned on Alerts.",
+        "Alerts show your account names. Names stay on your device and are not sent to the server.",
+      ],
+      improved: [
+        "On iPhone, add YourNextReset to your Home Screen, open it from the icon, then tap Alerts.",
+        "In-tab alerts now also appear on iPhone home-screen apps and Android.",
+      ],
+    },
+    id: {
+      summary:
+        "Dapatkan notif reset di HP dan laptop walau YourNextReset sedang ditutup.",
+      added: [
+        "Ketuk Notifikasi untuk dapat pemberitahuan 5 menit sebelum kuota sesi atau mingguan reset, lalu sekali lagi saat sudah siap.",
+        "Notif juga mencakup global reset, bonus reset terjadwal, dan voucher yang belum dipakai dan akan hangus dalam 24 jam.",
+        "Saat Live Sync aktif, memulai sesi di satu perangkat ikut menjadwalkan notif untuk semua perangkat di ruang sync yang sudah mengaktifkan Notifikasi.",
+        "Notif menampilkan nama akunmu. Nama akun tetap di perangkat dan tidak dikirim ke server.",
+      ],
+      improved: [
+        "Di iPhone, tambahkan YourNextReset ke Layar Utama, buka dari ikonnya, lalu ketuk Notifikasi.",
+        "Notif saat tab terbuka kini juga muncul di aplikasi Layar Utama iPhone dan Android.",
+      ],
+    },
+  },
+  {
     version: "0.5.1",
     date: "2026-12-13",
-    isLatest: true,
+    isLatest: false,
     en: {
       summary:
         "Keep Pocket and Live Sync from overwriting newer timers on your other devices.",
@@ -50,7 +83,8 @@ export const RELEASES: ReleaseEntry[] = [
     date: "2026-12-13",
     isLatest: false,
     en: {
-      summary: "Record how much AI quota each account has left and see which account you can use next.",
+      summary:
+        "Record how much AI quota each account has left and see which account you can use next.",
       added: [
         "Use the % left chip on an account card or in Pocket to record the short session and 7-day quota separately.",
         "In Set Time, paste usage percentages and reset times together. The preview converts percentages used into percentages left before you save.",
@@ -62,7 +96,8 @@ export const RELEASES: ReleaseEntry[] = [
       ],
     },
     id: {
-      summary: "Catat sisa kuota AI tiap akun dan lihat akun mana yang bisa kamu pakai berikutnya.",
+      summary:
+        "Catat sisa kuota AI tiap akun dan lihat akun mana yang bisa kamu pakai berikutnya.",
       added: [
         "Gunakan tombol Sisa % pada kartu akun atau di Pocket untuk mencatat kuota sesi pendek dan 7 hari secara terpisah.",
         "Di Atur Jam, tempel persentase pemakaian beserta waktu reset. Pratinjau mengubah persentase terpakai menjadi sisa kuota sebelum kamu menyimpan.",

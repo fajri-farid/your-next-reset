@@ -10,7 +10,8 @@ export const id: DeepStringRecord<I18nDictionary> = {
   changelog: "Changelog",
   backToTracker: "Kembali",
   toggleTheme: "Ganti tema terang atau gelap",
-  localOnlyNote: "Tersimpan lokal atau sinkron terenkripsi. Tanpa login dan tanpa cookie akun.",
+  localOnlyNote:
+    "Tersimpan lokal atau sinkron terenkripsi. Tanpa login dan tanpa cookie akun.",
   builtByPrefix: "Dibuat oleh",
   corruptStorageBanner:
     "Data tersimpan tidak bisa dimuat, jadi YourNextReset mulai dari awal.",
@@ -207,7 +208,8 @@ export const id: DeepStringRecord<I18nDictionary> = {
     buttonError: "Kendala sync",
     modalTitle: "Live Sync",
     setupHeadline: "Bawa timermu ke mana saja",
-    setupSubtitle: "Langsung sinkron antara laptop, HP, dan perangkat lain. Tanpa login.",
+    setupSubtitle:
+      "Langsung sinkron antara laptop, HP, dan perangkat lain. Tanpa login.",
     choiceNewTitle: "Mulai di sini",
     choiceNewBody: "Buat ruang baru & dapat QR untuk HP",
     choiceJoinTitle: "Gabung ruang",
@@ -230,7 +232,8 @@ export const id: DeepStringRecord<I18nDictionary> = {
     pullingButton: "Mengambil...",
     pushNowButton: "Kirim data ini",
     pushingButton: "Mengirim...",
-    manualSyncHint: "Sync otomatis berjalan live. Pakai tombol ini kapan saja untuk paksa sinkron.",
+    manualSyncHint:
+      "Sync otomatis berjalan live. Pakai tombol ini kapan saja untuk paksa sinkron.",
     connectedHeadline: "Buka di HP atau PC lain",
     connectedSubtitle: "Scan QR atau salin tautan di bawah.",
     privacyShort: "Terenkripsi di browser",
@@ -251,7 +254,8 @@ export const id: DeepStringRecord<I18nDictionary> = {
     disconnectButton: "Putuskan",
     lastSyncedPrefix: "Sinkron",
     errorInvalidCode: "Masukkan Tautan Sync atau Kode Sync yang valid.",
-    errorDecrypt: "Ruang ini tidak bisa dibuka. Pastikan tautan tersalin lengkap.",
+    errorDecrypt:
+      "Ruang ini tidak bisa dibuka. Pastikan tautan tersalin lengkap.",
     errorGeneric: "Belum bisa terhubung saat ini. Cek koneksi lalu coba lagi.",
     conflictTitle: "Perangkat ini sudah punya timer",
     conflictBody:
@@ -286,6 +290,32 @@ export const id: DeepStringRecord<I18nDictionary> = {
     notifReadyBody: "Kuota kamu sudah reset dan siap dipakai lagi.",
     notifSoonTitle: "sebentar lagi reset",
     notifSoonBodyPrefix: "Reset jam",
+  },
+  push: {
+    buttonOnTitle: "Notif aktif, juga saat aplikasi ditutup",
+    enabledToast: "Notif aktif",
+    enabledToastBody: "Notif tetap masuk walau YourNextReset ditutup.",
+    disabledToast: "Notif dimatikan",
+    installToast: "Tambahkan YourNextReset ke Layar Utama dulu",
+    installToastBody:
+      "Di Safari, ketuk Bagikan lalu Tambah ke Layar Utama. Buka aplikasi dari ikonnya, lalu aktifkan notif lagi.",
+    limitedToast: "Sebagian notif belum bisa dijadwalkan hari ini",
+    limitedToastBody:
+      "Pengingat Kalender (.ics) tetap jalan saat aplikasi ditutup.",
+    errorToast: "Notif saat aplikasi ditutup belum bisa diaktifkan",
+    errorToastBody:
+      "Notif tetap jalan selama tab ini terbuka. Coba lagi nanti.",
+    shortSoon: "{name} reset 5 menit lagi",
+    shortReady: "{name} siap dipakai",
+    weeklySoon: "{name}: kuota mingguan reset 5 menit lagi",
+    weeklyReady: "{name}: kuota mingguan sudah pulih",
+    bonusExpiring: "{name}: voucher reset hangus 24 jam lagi",
+    bonusScheduled: "{name}: bonus reset sudah aktif",
+    globalSoon: "Global reset {name} 5 menit lagi",
+    globalReady: "Global reset {name} sudah berlaku",
+    allAccounts: "semua akun",
+    multiTitle: "{count} kabar reset",
+    tapToOpen: "Ketuk untuk membuka YourNextReset.",
   },
   specialResets: {
     tabList: "Tersimpan",
@@ -352,7 +382,8 @@ export const id: DeepStringRecord<I18nDictionary> = {
       "Batas maksimal 20 global reset tercapai. Hapus jadwal lama untuk menambah yang baru.",
     bonusLimitAlert:
       "Batas maksimal 12 entri di akun ini tercapai. Hapus entri lama untuk menambah yang baru.",
-    autoPruneNote: "Entri yang hangus/terpakai otomatis terhapus setelah > 24 jam.",
+    autoPruneNote:
+      "Entri yang hangus/terpakai otomatis terhapus setelah > 24 jam.",
     deleteEntry: "Hapus",
     close: "Tutup",
   },
@@ -389,8 +420,7 @@ export const id: DeepStringRecord<I18nDictionary> = {
       "Fitur jaga layar tetap menyala tidak didukung di browser ini.",
     keepAwakeFailedToast:
       "Gagal mengaktifkan mode layar tetap menyala. Coba lagi.",
-    popoutBlockedToast:
-      "Jendela popup diblokir. Membuka Pocket di tab ini.",
+    popoutBlockedToast: "Jendela popup diblokir. Membuka Pocket di tab ini.",
     summaryReadySuffix: "siap",
     summaryActiveSuffix: "aktif",
     summaryLimitSuffix: "limit",

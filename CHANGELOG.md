@@ -4,6 +4,24 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-19
+
+Dapatkan notif reset di HP dan laptop walau **YourNextReset** sedang ditutup.
+
+### Ditambahkan
+
+- **Notif Saat Aplikasi Ditutup**: Ketuk **Notifikasi** untuk dapat pemberitahuan 5 menit sebelum kuota sesi atau mingguan reset, lalu sekali lagi saat kuota sudah siap dipakai.
+- **Notif Global Reset, Bonus & Voucher**: Notif juga mencakup **Global Reset**, bonus reset terjadwal, serta voucher yang belum dipakai dan akan hangus dalam 24 jam.
+- **Notif Lintas Perangkat lewat Live Sync**: Saat **Live Sync** aktif, memulai sesi di laptop ikut menjadwalkan notif untuk HP (dan sebaliknya) pada semua perangkat di ruang sync yang sudah mengaktifkan **Notifikasi**.
+- **Nama Akun Tetap di Perangkat**: Notif menampilkan nama akunmu, tetapi nama akun tidak pernah dikirim ke server.
+
+### Ditingkatkan
+
+- **Panduan iPhone**: Di iPhone, tambahkan YourNextReset ke **Layar Utama**, buka dari ikonnya, lalu ketuk **Notifikasi**.
+- **Notif Tab Terbuka di iPhone & Android**: Notif saat tab terbuka kini juga muncul di aplikasi Layar Utama iPhone dan Android.
+
+[Bandingkan v0.5.1 dan v0.6.0](https://github.com/fajri-farid/your-next-reset/compare/v0.5.1...v0.6.0)
+
 ## [0.5.1] - 2026-12-13
 
 Jaga **Pocket** dan **Live Sync** agar tidak menimpa timer yang lebih baru dari perangkat lain.
@@ -27,7 +45,7 @@ Catat sisa kuota AI tiap akun dan lihat akun mana yang siap dipakai berikutnya s
 ### Ditambahkan
 
 - **Catat Sisa Kuota Sesi & 7-Hari (`Sisa %`)**: Gunakan tombol **Sisa %** pada kartu akun atau di **Pocket** untuk mencatat persentase sisa kuota sesi pendek dan 7-hari secara terpisah.
-- **Tempel Persentase & Waktu Reset Sekaligus**: Di **Atur Jam**, tempel teks persentase pemakaian beserta waktu reset dari aplikasi AI. Pratinjau otomatis mengubah persentase *terpakai* (`% used`) menjadi *sisa kuota* sebelum kamu menyimpan.
+- **Tempel Persentase & Waktu Reset Sekaligus**: Di **Atur Jam**, tempel teks persentase pemakaian beserta waktu reset dari aplikasi AI. Pratinjau otomatis mengubah persentase _terpakai_ (`% used`) menjadi _sisa kuota_ sebelum kamu menyimpan.
 - **Saran Akun Estafet Berikutnya**: Saat kuota salah satu akun menipis atau kena limit, strip estafet menyarankan akun terbaik berikutnya. Jika semua akun sedang cooldown, ditampilkan waktu buka kembali paling awal yang diketahui.
 
 ### Ditingkatkan
