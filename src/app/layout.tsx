@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { ToastProvider } from "@/components/ui/ToastProvider";
-import { SITE_CONFIG } from "@/config/site";
+import { SITE_CONFIG, getPublicSiteOrigin } from "@/config/site";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -24,12 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 const siteTitle = `${SITE_CONFIG.name} — AI Quota Reset Tracker`;
-const publicSiteUrl = URL.parse(process.env.NEXT_PUBLIC_SITE_URL ?? "");
-const metadataBase =
-  publicSiteUrl?.protocol === "https:" &&
-  !publicSiteUrl.hostname.endsWith(".example.com")
-    ? new URL(publicSiteUrl.origin)
-    : undefined;
+const metadataBase = getPublicSiteOrigin() ?? undefined;
 
 export const metadata: Metadata = {
   // Next.js can resolve the image URLs from the deployment when the site URL is absent.
@@ -39,6 +34,7 @@ export const metadata: Metadata = {
     template: `%s · ${SITE_CONFIG.name}`,
   },
   description: SITE_CONFIG.shortDescription,
+  alternates: metadataBase ? { canonical: "./" } : undefined,
   openGraph: {
     type: "website",
     siteName: SITE_CONFIG.name,
@@ -46,7 +42,11 @@ export const metadata: Metadata = {
     description: SITE_CONFIG.shortDescription,
     url: metadataBase ? "./" : undefined,
   },
-  twitter: { card: "summary_large_image" },
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: SITE_CONFIG.shortDescription,
+  },
 };
 
 export const viewport: Viewport = {

@@ -1,10 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import type { AccountConfig } from "@/features/accounts/types";
-import { QuotaPresetInput } from "@/features/tracker/components/QuotaPresetInput";
+import {
+  QuickQuotaSection,
+  QuickWeeklyFields,
+} from "@/features/tracker/components/QuickWeeklyFields";
 import { ShortWindowFields } from "@/features/tracker/components/ShortWindowFields";
 import { SmartPasteInput } from "@/features/tracker/components/SmartPasteInput";
 import {
@@ -17,7 +20,7 @@ import {
   deriveWeeklyWindowStatus,
 } from "@/features/tracker/engine/window-calc";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import { parseClockHHMM } from "@/lib/time/format";
+import { isoToDateTimeLocalValue, parseClockHHMM } from "@/lib/time/format";
 
 interface QuickInputDialogProps {
   open: boolean;
@@ -50,16 +53,6 @@ interface QuickInputDialogProps {
     options?: { clearHitLimit?: boolean },
   ) => void;
   onClearWeekly: (accountId: string) => void;
-}
-
-function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours(),
-  )}:${pad(d.getMinutes())}`;
 }
 
 /**
@@ -97,14 +90,18 @@ export function QuickInputDialog({
           now,
         })?.remainingPct ?? null
       : null;
-  const initialWeeklyQuota = account?.weeklyRule.enabled
-    ? deriveEffectiveQuota({
-        scope: "weekly",
-        runtime: account.state.weekly,
-        derived: deriveWeeklyWindowStatus(account.state.weekly, account.weeklyRule, now),
-        now,
-      })?.remainingPct ?? null
+  const weeklyDerived = account?.weeklyRule.enabled
+    ? deriveWeeklyWindowStatus(account.state.weekly, account.weeklyRule, now)
     : null;
+  const initialWeeklyQuota =
+    account && weeklyDerived
+      ? deriveEffectiveQuota({
+          scope: "weekly",
+          runtime: account.state.weekly,
+          derived: weeklyDerived,
+          now,
+        })?.remainingPct ?? null
+      : null;
 
   const [activeTab, setActiveTab] = useState<"short" | "weekly">("short");
   // Avoid pre-selecting "Just now" when a short window is already running,
@@ -113,10 +110,8 @@ export function QuickInputDialog({
     hasActiveShortWindow ? null : 0,
   );
   const [manualStartTime, setManualStartTime] = useState("");
-  const [weeklyDateTime, setWeeklyDateTime] = useState(
-    toDatetimeLocalValue(account ? deriveWeeklyWindowStatus(
-      account.state.weekly, account.weeklyRule, now,
-    ).resetsAt?.toISOString() ?? null : null),
+  const [weeklyDateTime, setWeeklyDateTime] = useState(() =>
+    isoToDateTimeLocalValue(weeklyDerived?.resetsAt?.toISOString() ?? null),
   );
   const [pasteText, setPasteText] = useState("");
   const [markHitLimit, setMarkHitLimit] = useState(
@@ -132,10 +127,11 @@ export function QuickInputDialog({
   );
   const [weeklyQuotaTouched, setWeeklyQuotaTouched] = useState(false);
 
-  const parsedBundle = useMemo(() => {
-    if (!pasteText.trim()) return null;
-    return parseSmartQuotaPaste(pasteText, now, activeTab);
-  }, [pasteText, now, activeTab]);
+  const parsedBundle = useMemo(
+    () =>
+      pasteText.trim() ? parseSmartQuotaPaste(pasteText, now, activeTab) : null,
+    [pasteText, now, activeTab],
+  );
 
   const effectiveHitLimit =
     markHitLimit ||
@@ -193,8 +189,6 @@ export function QuickInputDialog({
       }
     }
 
-    // If a short window is already active and the user did not pick a new start time,
-    // preserve the running reset clock and apply only the `% left` / Hit Limit update.
     if (hasActiveShortWindow && offsetMinutes === null) {
       const clearHitLimit = hitLimitTouched && !effectiveHitLimit;
       if (shortQuotaTouched) {
@@ -227,34 +221,27 @@ export function QuickInputDialog({
           {account?.weeklyRule.enabled ? (
             <div
               role="tablist"
+              aria-label={dict.title}
               className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-surface-muted p-1"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "short"}
-                onClick={() => setActiveTab("short")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  activeTab === "short"
-                    ? "bg-accent text-accent-ink"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                {dict.tabShort} ({shortHoursLabel})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "weekly"}
-                onClick={() => setActiveTab("weekly")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  activeTab === "weekly"
-                    ? "bg-accent text-accent-ink"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                {dict.tabWeekly}
-              </button>
+              {(["short", "weekly"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    activeTab === tab
+                      ? "bg-accent text-accent-ink"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {tab === "short"
+                    ? `${dict.tabShort} (${shortHoursLabel})`
+                    : dict.tabWeekly}
+                </button>
+              ))}
             </div>
           ) : null}
 
@@ -314,107 +301,53 @@ export function QuickInputDialog({
                     }
                   }}
                 />
-
-                <div className="flex flex-col gap-1.5 border-t border-border/70 pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink">
-                      {dict.quotaOptionalLabel} ({shortHoursLabel})
-                    </span>
-                    {shortQuotaDraft !== null ? (
-                      <span className="nr-tabular font-mono text-xs font-semibold text-accent">
-                        {shortQuotaDraft}% {dict.quotaLeftSuffix}
-                      </span>
-                    ) : null}
-                  </div>
-                  <QuotaPresetInput
-                    currentPct={shortQuotaDraft}
-                    leftSuffix={dict.quotaLeftSuffix}
-                    customPlaceholder={dict.quotaOptionalPlaceholder}
-                    applyLabel={tQ.applyCustom}
-                    clearLabel={dict.quotaClearButton}
-                    showClear={shortQuotaDraft !== null}
-                    nestedInForm
-                    onSelectPct={(pct) => {
-                      setShortQuotaDraft(pct);
-                      setShortQuotaTouched(true);
-                      setPasteText("");
-                      if (pct === 0) setMarkHitLimit(true);
-                      else if (markHitLimit) setMarkHitLimit(false);
-                    }}
-                    onClear={() => {
-                      setShortQuotaDraft(null);
-                      setShortQuotaTouched(true);
-                    }}
-                  />
-                </div>
+                <QuickQuotaSection
+                  label={`${dict.quotaOptionalLabel} (${shortHoursLabel})`}
+                  draftPct={shortQuotaDraft}
+                  leftSuffix={dict.quotaLeftSuffix}
+                  customPlaceholder={dict.quotaOptionalPlaceholder}
+                  applyLabel={tQ.applyCustom}
+                  clearLabel={dict.quotaClearButton}
+                  onSelectPct={(pct) => {
+                    setShortQuotaDraft(pct);
+                    setShortQuotaTouched(true);
+                    setPasteText("");
+                    if (pct === 0) setMarkHitLimit(true);
+                    else if (markHitLimit) setMarkHitLimit(false);
+                  }}
+                  onClear={() => {
+                    setShortQuotaDraft(null);
+                    setShortQuotaTouched(true);
+                  }}
+                />
               </>
             ) : (
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="nr-weekly-dt"
-                    className="text-xs font-semibold text-ink"
-                  >
-                    {dict.weeklyDateTimeLabel}
-                  </label>
-                  <input
-                    id="nr-weekly-dt"
-                    type="datetime-local"
-                    value={weeklyDateTime}
-                    onChange={(e) => {
-                      setWeeklyDateTime(e.target.value);
-                      setPasteText("");
-                    }}
-                    className="nr-tabular w-full rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-sm text-ink"
-                  />
-                  <span className="text-xs text-ink-muted">{dict.weeklyHint}</span>
-                </div>
-
-                <div className="flex flex-col gap-1.5 border-t border-border/70 pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink">
-                      {dict.quotaOptionalLabel} ({weeklyDaysLabel})
-                    </span>
-                    {weeklyQuotaDraft !== null ? (
-                      <span className="nr-tabular font-mono text-xs font-semibold text-accent">
-                        {weeklyQuotaDraft}% {dict.quotaLeftSuffix}
-                      </span>
-                    ) : null}
-                  </div>
-                  <QuotaPresetInput
-                    currentPct={weeklyQuotaDraft}
-                    leftSuffix={dict.quotaLeftSuffix}
-                    customPlaceholder={dict.quotaOptionalPlaceholder}
-                    applyLabel={tQ.applyCustom}
-                    clearLabel={dict.quotaClearButton}
-                    showClear={weeklyQuotaDraft !== null}
-                    nestedInForm
-                    onSelectPct={(pct) => {
-                      setWeeklyQuotaDraft(pct);
-                      setWeeklyQuotaTouched(true);
-                      setPasteText("");
-                    }}
-                    onClear={() => {
-                      setWeeklyQuotaDraft(null);
-                      setWeeklyQuotaTouched(true);
-                    }}
-                  />
-                </div>
-
-                {account?.state.weekly.resetsAt ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClearWeekly(account.id);
-                      onClose();
-                    }}
-                    className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-status-limit/40 bg-status-limit/12 px-3 py-1.5 text-xs font-semibold text-status-limit transition-colors hover:bg-status-limit/20"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                    {dict.clearWeekly}
-                  </button>
-                ) : null}
-              </div>
+              <QuickWeeklyFields
+                dict={dict}
+                applyCustomLabel={tQ.applyCustom}
+                weeklyDaysLabel={weeklyDaysLabel}
+                weeklyDateTime={weeklyDateTime}
+                weeklyQuotaDraft={weeklyQuotaDraft}
+                hasExistingWeeklyReset={Boolean(account?.state.weekly.resetsAt)}
+                onChangeDateTime={(val) => {
+                  setWeeklyDateTime(val);
+                  setPasteText("");
+                }}
+                onSelectQuota={(pct) => {
+                  setWeeklyQuotaDraft(pct);
+                  setWeeklyQuotaTouched(true);
+                  setPasteText("");
+                }}
+                onClearQuota={() => {
+                  setWeeklyQuotaDraft(null);
+                  setWeeklyQuotaTouched(true);
+                }}
+                onClearWeekly={() => {
+                  if (!account) return;
+                  onClearWeekly(account.id);
+                  onClose();
+                }}
+              />
             )}
           </div>
         </div>

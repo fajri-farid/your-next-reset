@@ -26,6 +26,30 @@ export const SITE_CONFIG = {
 } as const;
 
 /**
+ * Returns the validated `https://` public origin from `NEXT_PUBLIC_SITE_URL`
+ * (or Vercel's automatic `VERCEL_PROJECT_PRODUCTION_URL` on server builds),
+ * or `null` when unset, malformed, or pointing to the placeholder `.example.com` domain.
+ */
+export function getPublicSiteOrigin(): URL | null {
+  const candidates = [
+    process.env.NEXT_PUBLIC_SITE_URL ?? "",
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "",
+  ];
+  for (const raw of candidates) {
+    const parsed = URL.parse(raw);
+    if (
+      parsed?.protocol === "https:" &&
+      !parsed.hostname.endsWith(".example.com")
+    ) {
+      return new URL(parsed.origin);
+    }
+  }
+  return null;
+}
+
+/**
  * Returns validated public `https://` creator links ready for rendering in the footer.
  */
 export function getDeveloperLinks(): DeveloperLink[] {
