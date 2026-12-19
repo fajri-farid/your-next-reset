@@ -101,12 +101,27 @@ describe("schedule upload", () => {
     await uploadRoomSchedule(deps, scheduleInput([notice(HOUR)]), NOW);
     await uploadRoomSchedule(deps, scheduleInput([notice(HOUR)]), NOW);
     expect(rooms.get(TAG)?.scheduleVersion).toBe(1);
+    expect(rooms.get(TAG)?.scheduleBudget?.count).toBe(1);
     expect(fake.published).toHaveLength(1);
 
     await uploadRoomSchedule(deps, scheduleInput([notice(HOUR)], NOW + 2), NOW + 2);
     expect((await uploadRoomSchedule(deps, scheduleInput([notice(2 * HOUR)], NOW + 1), NOW + 3)).status).toBe(409);
     const stale = await uploadRoomSchedule(deps, scheduleInput([notice(3 * HOUR)], NOW - 1), NOW);
     expect(stale.status).toBe(409);
+  });
+
+  it("shares the schedule budget across workers and restores it next minute", async () => {
+    const { repo, rooms } = createMemoryRepo();
+    const fake = createFakeScheduler();
+    await subscribeDevice(repo, subscribeInput(), NOW);
+    const room = rooms.get(TAG)!;
+    room.scheduleBudget = { minute: Math.floor(NOW / 60_000), count: 120 };
+    const input = scheduleInput([notice(HOUR)]);
+    const deps = { repo, scheduler: fake.scheduler };
+    expect((await uploadRoomSchedule(deps, input, NOW)).status).toBe(429);
+    expect(fake.published).toHaveLength(0);
+    expect((await uploadRoomSchedule(deps, input, NOW + 60_000)).status).toBe(200);
+    expect(fake.published).toHaveLength(1);
   });
 
   it("reports limited when the scheduler quota is exhausted", async () => {

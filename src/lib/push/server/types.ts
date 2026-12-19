@@ -17,6 +17,8 @@ export interface StoredNotice extends PushNotice {
 export interface PushRoomRecord {
   /** SHA-256 of the device-derived `pushRoomKey`; proves room membership. */
   authHash: string;
+  /** Cross-instance budget for schedule mutations, stored in the same transaction. */
+  scheduleBudget?: { minute: number; count: number };
   scheduleVersion: number;
   stateUpdatedAtMs: number;
   fingerprint: string;
@@ -56,7 +58,7 @@ export interface PushRepository {
   readMaintenanceCursor(): Promise<string | undefined>;
   saveMaintenanceCursor(roomTag: string | null): Promise<void>;
 
-  listRoomSubscriptions(roomTag: string): Promise<PushSubscriptionRecord[]>;
+  listRoomSubscriptions(roomTag: string, limit?: 1): Promise<PushSubscriptionRecord[]>;
   getSubscription(subId: string): Promise<PushSubscriptionRecord | null>;
   replaceSubscription(record: PushSubscriptionRecord, limit: number): Promise<boolean>;
   deleteSubscription(subId: string): Promise<void>;

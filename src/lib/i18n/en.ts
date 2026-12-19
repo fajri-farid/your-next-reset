@@ -7,8 +7,11 @@ export const en = {
   localOnlyNote:
     "Saved locally or synced encrypted. No login or account cookies.",
   builtByPrefix: "Built by",
-  corruptStorageBanner:
-    "Saved data could not be loaded, so YourNextReset started fresh.",
+  storage: {
+    unavailable: { message: "Browser storage is unavailable or full. Keep this tab open and retry before leaving.", action: "Retry", confirm: "" },
+    corrupt: { message: "Saved data could not be read. Changes stay in this tab.", action: "Replace saved data", confirm: "Replace unreadable data with the accounts currently shown? This cannot be undone." },
+    conflict: { message: "Saved data changed in another tab. Your edits here are unsaved.", action: "Load saved data", confirm: "Discard edits in this tab and load the saved version?" },
+  },
   status: {
     READY: "READY",
     ACTIVE: "ACTIVE",
@@ -141,6 +144,7 @@ export const en = {
   },
   toasts: {
     accountAdded: "Account added",
+    accountLimit: "You’ve reached the limit of {count} accounts",
     accountUpdated: "Account updated",
     accountDeleted: "Account removed",
     windowStarted: "Timer started",

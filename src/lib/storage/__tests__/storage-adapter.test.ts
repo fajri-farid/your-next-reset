@@ -1,7 +1,81 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAccountFromPreset } from "@/features/accounts/presets";
-import { InMemoryStorageAdapter } from "../local-storage-adapter";
+import { InMemoryStorageAdapter, LocalStorageAdapter, STORAGE_KEY_V1 } from "../local-storage-adapter";
 import { createDefaultAppState, validateAndNormalizeState } from "../validator";
+
+describe("browser storage", () => {
+  const legacy = "nextreset:state:v1";
+  function setup(raw: string) {
+    const data = new Map([[legacy, raw], [STORAGE_KEY_V1, raw]]);
+    vi.stubGlobal("window", { localStorage: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => data.set(key, value),
+      removeItem: (key: string) => data.delete(key),
+    } });
+    return { data, adapter: new LocalStorageAdapter() };
+  }
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it.each(["", "{broken", '{"schemaVersion":2}', '{"schemaVersion":1,"accounts":[null]}'])("preserves unreadable data %s", (raw) => {
+    const { adapter, data } = setup(raw);
+    adapter.savePreferences({ locale: "id" });
+    expect(data.get(STORAGE_KEY_V1)).toBe(raw);
+  });
+
+  it("changes language without truncating existing accounts", () => {
+    const now = new Date();
+    const accounts = Array.from({ length: 21 }, (_, i) =>
+      createAccountFromPreset("claude", { id: String(i), now }),
+    );
+    const { adapter, data } = setup(JSON.stringify({ ...createDefaultAppState(now), accounts }));
+    adapter.savePreferences({ locale: "id" });
+    expect(adapter.load().state.preferences.locale).toBe("id");
+    expect(adapter.load().state.accounts).toHaveLength(21);
+    expect(JSON.parse(data.get(STORAGE_KEY_V1)!).accounts).toHaveLength(21);
+  });
+
+  it("refuses a stale write after another tab updates storage", () => {
+    const { data, adapter } = setup(JSON.stringify(createDefaultAppState()));
+    const { state } = adapter.load();
+    const other = JSON.stringify({ ...state, updatedAt: "2026-10-02T12:00:00Z" });
+    data.set(STORAGE_KEY_V1, other);
+    expect(adapter.save(state)).toBe("conflict");
+    expect(data.get(STORAGE_KEY_V1)).toBe(other);
+  });
+
+  it("allows a retry after a failed write without advancing the snapshot", () => {
+    const { adapter } = setup(JSON.stringify(createDefaultAppState()));
+    const { state } = adapter.load();
+    const write = vi.spyOn(window.localStorage, "setItem").mockImplementationOnce(() => {
+      throw new Error("quota");
+    });
+    expect(adapter.save(state)).toBe("unavailable");
+    write.mockRestore();
+    expect(adapter.save(state)).toBeNull();
+  });
+
+  it("requires explicit replacement of unreadable data", () => {
+    const { data, adapter } = setup("{broken");
+    const { state } = adapter.load();
+    expect(adapter.save(state)).toBe("corrupt");
+    expect(data.get(STORAGE_KEY_V1)).toBe("{broken");
+    expect(adapter.save(state, true)).toBeNull();
+  });
+
+  it("rejects oversized backups without importing a partial list", () => {
+    const raw = JSON.stringify({ schemaVersion: 1, accounts: Array(101).fill({}) });
+    expect(validateAndNormalizeState(raw).recoveredFromCorruption).toBe(true);
+  });
+
+  it("clears the fallback only for the default namespace", () => {
+    const { adapter, data } = setup(JSON.stringify(createDefaultAppState()));
+    new LocalStorageAdapter("other").clear();
+    expect(data.size).toBe(2);
+    adapter.clear();
+    expect(data.size).toBe(0);
+  });
+});
 
 describe("StorageAdapter & validator", () => {
   it("saves and reloads valid AppStateV1 cleanly", () => {

@@ -73,6 +73,8 @@ async function runChecks(baseUrl) {
   const csp = home.headers.get("content-security-policy") ?? "";
   assert(
     csp.includes("script-src-attr 'none'") &&
+      csp.includes("base-uri 'none'") &&
+      csp.includes("frame-src 'none'") &&
       csp.includes("https://firestore.googleapis.com") &&
       !csp.includes("*.googleapis.com") &&
       !csp.includes("'unsafe-eval'") &&

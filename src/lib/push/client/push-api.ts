@@ -9,18 +9,27 @@ import type { PushRoomIdentity } from "./room-identity";
 
 export type ApiOutcome<T> =
   | { ok: true; data: T }
+  | { ok: false; reason: "limited"; retryMs: number }
   | { ok: false; reason: "unavailable" | "forbidden" | "conflict" | "stale" | "error" };
 
 async function send<T>(method: string, path: string, body: unknown): Promise<ApiOutcome<T>> {
+  const fallback = typeof AbortSignal.timeout === "function" ? null : new AbortController();
+  const timer = fallback ? setTimeout(() => fallback.abort(), 15_000) : undefined;
   try {
     const response = await fetch(path, {
       method,
+      signal: fallback?.signal ?? AbortSignal.timeout(15_000),
+      redirect: "error",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       cache: "no-store",
       keepalive: method === "PUT",
     });
     if (response.ok) return { ok: true, data: (await response.json()) as T };
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get("Retry-After"));
+      return { ok: false, reason: "limited", retryMs: (seconds > 0 && seconds <= 60 ? seconds : 60) * 1000 };
+    }
     if (response.status === 503) return { ok: false, reason: "unavailable" };
     if (response.status === 403) return { ok: false, reason: "forbidden" };
     if (response.status === 409) {
@@ -30,6 +39,8 @@ async function send<T>(method: string, path: string, body: unknown): Promise<Api
     return { ok: false, reason: "error" };
   } catch {
     return { ok: false, reason: "error" };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

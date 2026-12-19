@@ -107,7 +107,7 @@ export function ThemeToggle({ label }: ThemeToggleProps) {
       onClick={handleToggle}
       aria-label={label}
       title={label}
-      className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-muted text-ink-muted transition-colors hover:text-ink"
+      className="grid size-10 sm:size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-muted text-ink-muted transition-colors hover:text-ink"
     >
       {resolvedScheme === "dark" ? (
         <Sun className="size-4" aria-hidden="true" />

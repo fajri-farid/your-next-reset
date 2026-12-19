@@ -59,8 +59,8 @@ export function createMemoryRepo() {
         : sorted;
       return filtered.slice(0, limit).map(([roomTag, room]) => ({ roomTag, room }));
     },
-    async listRoomSubscriptions(tag) {
-      return [...subs.values()].filter((sub) => sub.roomTag === tag);
+    async listRoomSubscriptions(tag, limit) {
+      return [...subs.values()].filter((sub) => sub.roomTag === tag).slice(0, limit);
     },
     async getSubscription(id) {
       return subs.get(id) ?? null;

@@ -20,7 +20,8 @@ const CONTENT_SECURITY_POLICY = [
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
-  "base-uri 'self'",
+  "base-uri 'none'",
+  "frame-src 'none'",
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");

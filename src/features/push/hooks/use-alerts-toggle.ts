@@ -93,7 +93,7 @@ export function useAlertsToggle(input: {
       });
   }, [browser, dict, pushToast]);
 
-  const handleToggle = useCallback(async () => {
+  const toggle = useCallback(async () => {
     if (!backgroundCapable && !push.active) {
       await toggleBrowserOnly();
       return;
@@ -128,6 +128,18 @@ export function useAlertsToggle(input: {
       });
     }
   }, [backgroundCapable, browser, dict, push, pushToast, toggleBrowserOnly]);
+
+  // A second tap during a permission prompt must not register another device.
+  const toggling = useRef(false);
+  const handleToggle = useCallback(async () => {
+    if (toggling.current) return;
+    toggling.current = true;
+    try {
+      await toggle();
+    } finally {
+      toggling.current = false;
+    }
+  }, [toggle]);
 
   return {
     alertsEnabled: push.active || browser.enabled,

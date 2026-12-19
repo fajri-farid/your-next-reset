@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock, ExternalLink, Plus, Smartphone } from "lucide-react";
+import { ArrowLeft, Clock, ExternalLink, Plus, Smartphone } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useToast } from "@/components/ui/ToastProvider";
 import { SITE_CONFIG } from "@/config/site";
@@ -52,7 +52,7 @@ export function SiteHeader({
         </Link>
         <div className="min-w-0">
           <h1 className="font-display text-lg font-bold tracking-tight text-ink sm:text-2xl">
-            <Link href="/" className="hover:text-accent">
+            <Link href="/" className="inline-flex min-h-6 items-center hover:text-accent">
               {SITE_CONFIG.name}
             </Link>
           </h1>
@@ -68,7 +68,7 @@ export function SiteHeader({
             href="/"
             className="rounded-lg border border-border bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted"
           >
-            ← {dict.backToTracker}
+            <ArrowLeft className="mr-1 inline size-4" aria-hidden="true" />{dict.backToTracker}
           </Link>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
@@ -79,7 +79,7 @@ export function SiteHeader({
                 onClick={onOpenSync}
               />
             ) : null}
-            <div className="inline-flex h-8 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated">
+            <div className="inline-flex h-10 sm:h-8 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated">
               <Link
                 href="/pocket"
                 className="inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted hover:text-accent"
@@ -101,7 +101,7 @@ export function SiteHeader({
               <button
                 type="button"
                 onClick={onOpenAddAccount}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
+                className="inline-flex h-10 sm:h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
                 {dict.addAccount}
@@ -115,14 +115,16 @@ export function SiteHeader({
 
           <div
             role="group"
-            aria-label="Language switcher"
+            aria-label={locale === "id" ? "Pilih bahasa" : "Choose language"}
             className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface-muted p-0.5"
           >
             <button
               type="button"
+              lang="en"
+              aria-label="EN · English"
               aria-pressed={locale === "en"}
               onClick={() => onChangeLocale("en")}
-              className={`rounded-md px-2 py-1 font-mono text-xs font-semibold transition-colors ${
+              className={`min-h-10 min-w-10 rounded-md px-2 py-1 font-mono sm:min-h-7 sm:min-w-8 text-xs font-semibold transition-colors ${
                 locale === "en"
                   ? "bg-accent text-accent-ink"
                   : "text-ink-muted hover:text-ink"
@@ -132,9 +134,11 @@ export function SiteHeader({
             </button>
             <button
               type="button"
+              lang="id"
+              aria-label="ID · Bahasa Indonesia"
               aria-pressed={locale === "id"}
               onClick={() => onChangeLocale("id")}
-              className={`rounded-md px-2 py-1 font-mono text-xs font-semibold transition-colors ${
+              className={`min-h-10 min-w-10 rounded-md px-2 py-1 font-mono sm:min-h-7 sm:min-w-8 text-xs font-semibold transition-colors ${
                 locale === "id"
                   ? "bg-accent text-accent-ink"
                   : "text-ink-muted hover:text-ink"

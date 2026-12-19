@@ -1,5 +1,9 @@
 "use client";
 
+import { QuickInputDialog } from "@/features/tracker/components/DeferredDialogs";
+
+import { StorageNotice } from "@/components/ui/StorageNotice";
+
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -10,7 +14,6 @@ import { PocketPullConfirmDialog } from "@/features/pocket/components/PocketPull
 import { useWakeLock } from "@/features/pocket/hooks/use-wake-lock";
 import { useAlertsToggle } from "@/features/push/hooks/use-alerts-toggle";
 import { LiveTabTitle } from "@/features/tracker/components/LiveTabTitle";
-import { QuickInputDialog } from "@/features/tracker/components/QuickInputDialog";
 import { useAccountActions } from "@/features/tracker/hooks/use-account-actions";
 import { useLiveSync } from "@/hooks/use-live-sync";
 import { useNextResetState } from "@/hooks/use-nextreset-state";
@@ -26,6 +29,8 @@ export function PocketPageView() {
     hydrated,
     replaceState,
     reloadFromStorage,
+    storageIssue,
+    resolveStorage,
     quickAddPreset,
     startShortWindow,
     applyPlatformReset,
@@ -55,7 +60,7 @@ export function PocketPageView() {
 
   const liveSync = useLiveSync({
     state,
-    hydrated,
+    hydrated: hydrated && !storageIssue,
     replaceState,
     onRemoteUpdate: handleRemoteSyncUpdate,
   });
@@ -64,7 +69,7 @@ export function PocketPageView() {
   // synchronized when timers are started or edited directly from `/pocket`.
   useAlertsToggle({
     state,
-    hydrated,
+    hydrated: hydrated && !storageIssue,
     session: liveSync.session,
     pushToast,
   });
@@ -84,7 +89,7 @@ export function PocketPageView() {
   });
 
   const handleRefresh = async () => {
-    if (isRefreshing) return;
+    if (isRefreshing || storageIssue) return;
     setIsRefreshing(true);
 
     try {
@@ -96,10 +101,10 @@ export function PocketPageView() {
       } else if (outcome === "confirm_needed") {
         // Handled interactively via `PocketPullConfirmDialog` without overwriting either side.
       } else if (outcome === "not_connected") {
-        reloadFromStorage();
+        if (!reloadFromStorage()) return;
         pushToast({ variant: "info", title: dict.pocket.refreshLocalToast });
       } else if (outcome === "offline") {
-        reloadFromStorage();
+        if (!reloadFromStorage()) return;
         pushToast({ variant: "info", title: dict.pocket.refreshOfflineToast });
       } else {
         pushToast({ variant: "limit", title: dict.pocket.refreshFailedToast });
@@ -152,6 +157,7 @@ export function PocketPageView() {
         selectedAccountId={state.selectedAccountId}
       />
 
+      <StorageNotice issue={storageIssue} locale={locale} onResolve={resolveStorage} />
       <PocketLiveContent
         state={state}
         hydrated={hydrated}
@@ -182,8 +188,8 @@ export function PocketPageView() {
           <button
             type="button"
             onClick={() => updatePreferences({ locale: nextLocale })}
-            aria-label={`${locale.toUpperCase()} · Switch language to ${nextLocale.toUpperCase()}`}
-            className="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface-muted px-2 font-mono text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
+            aria-label={locale === "id" ? "ID · Ganti bahasa ke Inggris" : "EN · Switch to Indonesian"}
+            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface-muted px-2 font-mono text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
           >
             {locale.toUpperCase()}
           </button>
@@ -199,19 +205,21 @@ export function PocketPageView() {
         </Link>
       </footer>
 
-      <QuickInputDialog
-        key={`${quickAccountId ?? "none"}-${quickModalOpen ? "open" : "closed"}`}
-        open={quickModalOpen}
-        onClose={() => setQuickModalOpen(false)}
-        locale={locale}
-        now={modalNow}
-        account={quickTargetAccount}
-        onStartFromTime={actions.handleStartFromTime}
-        onApplyPlatformReset={actions.handleApplyPlatformReset}
-        onApplySmartBundle={actions.handleApplySmartBundle}
-        onUpdateQuota={actions.handleUpdateQuotaById}
-        onClearWeekly={actions.handleClearWeekly}
-      />
+      {quickModalOpen && (
+        <QuickInputDialog
+          key={`${quickAccountId ?? "none"}-${quickModalOpen ? "open" : "closed"}`}
+          open={quickModalOpen}
+          onClose={() => setQuickModalOpen(false)}
+          locale={locale}
+          now={modalNow}
+          account={quickTargetAccount}
+          onStartFromTime={actions.handleStartFromTime}
+          onApplyPlatformReset={actions.handleApplyPlatformReset}
+          onApplySmartBundle={actions.handleApplySmartBundle}
+          onUpdateQuota={actions.handleUpdateQuotaById}
+          onClearWeekly={actions.handleClearWeekly}
+        />
+      )}
 
       <PocketPullConfirmDialog
         conflict={liveSync.pendingPocketPull}

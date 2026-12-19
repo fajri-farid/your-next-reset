@@ -385,6 +385,16 @@ describe("LiveSyncCoordinator", () => {
     expect(h.coordinator.getSnapshot().pendingPocketPull).toBeNull();
   });
 
+  it("cancels a queued cloud update while local storage is unresolved", async () => {
+    const h = createHarness(makeState(["First"], "2026-12-19T10:00:00.000Z"));
+    await h.coordinator.enableLiveSync();
+    const next = makeState(["Second"], "2026-12-19T10:00:01.000Z");
+    h.coordinator.syncLocalState(next, true);
+    h.coordinator.syncLocalState(next, false);
+    await h.flushTimers();
+    expect(h.writeRoom).toHaveBeenCalledTimes(1);
+  });
+
   it("coalesces rapid local edits into a single debounced write", async () => {
     const state1 = makeState(["One"], "2026-12-19T10:00:00.000Z");
     const state2 = makeState(["Two"], "2026-12-19T10:00:01.000Z");

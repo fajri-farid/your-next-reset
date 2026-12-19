@@ -3,6 +3,7 @@ import type { AppStateV1 } from "@/features/accounts/types";
 export interface StorageLoadResult {
   state: AppStateV1;
   recoveredFromCorruption: boolean;
+  unavailable?: boolean;
 }
 
 export interface StorageAdapter {

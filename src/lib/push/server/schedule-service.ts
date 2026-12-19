@@ -61,6 +61,8 @@ function toStored(notices: readonly PushNotice[]): StoredNotice[] {
 }
 
 type UploadOutcome =
+  | { kind: "limited" }
+  | { kind: "forbidden" }
   | { kind: "stale" }
   | { kind: "unchanged"; room: PushRoomRecord }
   | { kind: "replaced"; room: PushRoomRecord; previousMessageIds: string[] };
@@ -85,25 +87,45 @@ export async function uploadRoomSchedule(
   if (!verifyRoomKey(room.authHash, input.pushRoomKey)) {
     return { status: 403, body: { error: "room_key_mismatch" } };
   }
-  const subscribers = await repo.listRoomSubscriptions(input.roomTag);
+  const subscribers = await repo.listRoomSubscriptions(input.roomTag, 1);
   if (subscribers.length === 0) return { status: 200, body: { active: false } };
 
   const fingerprint = fingerprintPushSchedule(input.notices);
   let outcome: UploadOutcome = { kind: "stale" };
   await repo.updateRoom(input.roomTag, (current) => {
+    // A room can be removed and recreated between the initial read and this transaction.
+    if (current.authHash !== room.authHash) {
+      outcome = { kind: "forbidden" };
+      return null;
+    }
     if (input.stateUpdatedAtMs < current.stateUpdatedAtMs) {
       outcome = { kind: "stale" };
       return null;
     }
-    if (current.fingerprint === fingerprint) {
+    // Charge only actual changes or attempts to queue pending notices. Identical
+    // checkpoints with no pending work stay read-only across all server instances.
+    const identical = current.fingerprint === fingerprint;
+    if (identical && input.stateUpdatedAtMs === current.stateUpdatedAtMs &&
+        selectPublishable(current.notices, nowMs).length === 0) {
+      outcome = { kind: "unchanged", room: current };
+      return null;
+    }
+    const minute = Math.floor(nowMs / 60_000);
+    const count = current.scheduleBudget?.minute === minute ? current.scheduleBudget.count + 1 : 1;
+    if (count > 120) {
+      outcome = { kind: "limited" };
+      return null;
+    }
+    const scheduleBudget = { minute, count };
+    if (identical) {
       // Even identical schedules advance the checkpoint against delayed writes.
-      const newer = input.stateUpdatedAtMs > current.stateUpdatedAtMs;
-      const room = newer ? { ...current, stateUpdatedAtMs: input.stateUpdatedAtMs, updatedAtMs: nowMs } : current;
-      outcome = { kind: "unchanged", room };
-      return newer ? room : null;
+      const updated = { ...current, scheduleBudget, stateUpdatedAtMs: input.stateUpdatedAtMs, updatedAtMs: nowMs };
+      outcome = { kind: "unchanged", room: updated };
+      return updated;
     }
     const next: PushRoomRecord = {
       ...current,
+      scheduleBudget,
       scheduleVersion: current.scheduleVersion + 1,
       stateUpdatedAtMs: input.stateUpdatedAtMs,
       fingerprint,
@@ -121,6 +143,8 @@ export async function uploadRoomSchedule(
   });
 
   const settled = outcome as UploadOutcome;
+  if (settled.kind === "limited") return { status: 429, body: { error: "rate_limited" } };
+  if (settled.kind === "forbidden") return { status: 403, body: { error: "room_key_mismatch" } };
   if (settled.kind === "stale") return { status: 409, body: { error: "stale_state" } };
   if (settled.kind === "unchanged") {
     // Still publish anything that entered the delay window since the last upload.
