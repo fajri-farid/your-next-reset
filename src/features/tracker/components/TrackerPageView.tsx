@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { useToast } from "@/components/ui/ToastProvider";
 import { AccountFormModal } from "@/features/accounts/components/AccountFormModal";
 import { DeleteAccountDialog } from "@/features/accounts/components/DeleteAccountDialog";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
+import { useAlertsToggle } from "@/features/push/hooks/use-alerts-toggle";
 import { LiveSyncModal } from "@/features/sync/components/LiveSyncModal";
 import { AccountBonusResetModal } from "@/features/tracker/components/AccountBonusResetModal";
 import { AccountCard } from "@/features/tracker/components/AccountCard";
@@ -25,13 +24,12 @@ import { RelaySignalStrip } from "@/features/tracker/components/RelaySignalStrip
 import { getUpcomingGlobalResets } from "@/features/tracker/engine/effective-reset";
 import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
 import { evaluateRelaySignal } from "@/features/tracker/engine/relay-signal";
+import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
+import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
 import {
   buildQuotaUpdateToast,
   buildSmartBundleToast,
 } from "@/features/tracker/utils/quota-toast";
-import { useBrowserNotifications } from "@/features/tracker/hooks/use-browser-notifications";
-import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
-import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
 import { useLiveSync } from "@/hooks/use-live-sync";
 import {
   useNextResetState,
@@ -39,6 +37,8 @@ import {
 } from "@/hooks/use-nextreset-state";
 import { getDictionary } from "@/lib/i18n";
 import { formatClockHHMM, formatWeekdayClock } from "@/lib/time/format";
+import { AlertTriangle, X } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 
 /**
  * Main tracker view coordinating multi-account cards, the full-day reset chain,
@@ -75,7 +75,9 @@ export function TrackerPageView() {
   const { pushToast } = useToast();
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<AccountConfig | null>(null);
+  const [editingAccount, setEditingAccount] = useState<AccountConfig | null>(
+    null,
+  );
   const [deletingAccount, setDeletingAccount] = useState<AccountConfig | null>(
     null,
   );
@@ -84,25 +86,32 @@ export function TrackerPageView() {
   const [globalModalOpen, setGlobalModalOpen] = useState(false);
   const [bonusAccountId, setBonusAccountId] = useState<string | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
-  const [providerFilter, setProviderFilter] = useState<ProviderId | "all">("all");
+  const [providerFilter, setProviderFilter] = useState<ProviderId | "all">(
+    "all",
+  );
   const [viewMode, setViewMode] = useState<AccountsViewMode>("cards");
   const scrollRequestIdRef = useRef(0);
 
   const locale = state.preferences.locale;
   const dict = getDictionary(locale);
 
-  const scrollToSection = useCallback(async (sectionId: string, headingId: string) => {
-    const target = document.getElementById(sectionId);
-    if (!target) return;
-    const requestId = ++scrollRequestIdRef.current;
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    await target.scrollIntoView({
-      behavior: prefersReduced ? "auto" : "smooth",
-      block: "start",
-    });
-    if (requestId !== scrollRequestIdRef.current) return;
-    document.getElementById(headingId)?.focus({ preventScroll: true });
-  }, []);
+  const scrollToSection = useCallback(
+    async (sectionId: string, headingId: string) => {
+      const target = document.getElementById(sectionId);
+      if (!target) return;
+      const requestId = ++scrollRequestIdRef.current;
+      const prefersReduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      await target.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "start",
+      });
+      if (requestId !== scrollRequestIdRef.current) return;
+      document.getElementById(headingId)?.focus({ preventScroll: true });
+    },
+    [],
+  );
 
   const handleJumpToSchedule = useCallback(
     (accountId?: string) => {
@@ -146,8 +155,13 @@ export function TrackerPageView() {
   });
 
   useDynamicTabTitle(state.accounts, state.selectedAccountId, now);
-  const { enabled: notificationsEnabled, toggleNotifications } =
-    useBrowserNotifications(state.accounts, now, locale);
+  const alerts = useAlertsToggle({
+    state,
+    hydrated,
+    now,
+    session: liveSync.session,
+    pushToast,
+  });
 
   const selectedAccount =
     state.accounts.find((a) => a.id === state.selectedAccountId) ??
@@ -258,27 +272,14 @@ export function TrackerPageView() {
     bundle: ParsedSmartQuotaPaste,
     forceHitLimit: boolean,
   ) => {
-    applySmartQuotaBundle(accountId, bundle, { forceHitLimit, syncWeekly: true });
+    applySmartQuotaBundle(accountId, bundle, {
+      forceHitLimit,
+      syncWeekly: true,
+    });
     const account = state.accounts.find((a) => a.id === accountId);
     pushToast(
       buildSmartBundleToast({ account, bundle, forceHitLimit, locale }),
     );
-  };
-
-  const handleToggleNotifications = async () => {
-    const outcome = await toggleNotifications();
-    if (outcome === "enabled") {
-      pushToast({ variant: "ready", title: dict.reminders.notifEnabledToast });
-    } else if (outcome === "disabled") {
-      pushToast({ variant: "info", title: dict.reminders.notifDisabledToast });
-    } else if (outcome === "denied") {
-      pushToast({ variant: "limit", title: dict.reminders.notifDeniedToast });
-    } else {
-      pushToast({
-        variant: "info",
-        title: dict.reminders.notifUnsupportedToast,
-      });
-    }
   };
 
   const handleDownloadedIcs = () => {
@@ -319,7 +320,9 @@ export function TrackerPageView() {
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
       <SiteHeader
         locale={locale}
-        onChangeLocale={(nextLocale) => updatePreferences({ locale: nextLocale })}
+        onChangeLocale={(nextLocale) =>
+          updatePreferences({ locale: nextLocale })
+        }
         onOpenAddAccount={handleOpenAdd}
         syncStatus={liveSync.status}
         onOpenSync={() => setSyncModalOpen(true)}
@@ -364,17 +367,23 @@ export function TrackerPageView() {
           />
         ) : (
           <>
-            <section id="accounts-section" className="flex scroll-mt-4 flex-col gap-3">
+            <section
+              id="accounts-section"
+              className="flex scroll-mt-4 flex-col gap-3"
+            >
               <AccountsToolbar
                 accounts={state.accounts}
                 locale={locale}
-                providerFilter={filteredAccounts.length > 0 ? providerFilter : "all"}
+                providerFilter={
+                  filteredAccounts.length > 0 ? providerFilter : "all"
+                }
                 viewMode={effectiveViewMode}
                 upcomingGlobalCount={upcomingGlobalResets.length}
-                notificationsEnabled={notificationsEnabled}
+                notificationsEnabled={alerts.alertsEnabled}
+                notificationsInBackground={alerts.backgroundActive}
                 onOpenGlobalResets={() => setGlobalModalOpen(true)}
                 onToggleNotifications={() => {
-                  void handleToggleNotifications();
+                  void alerts.handleToggle();
                 }}
                 onChangeProviderFilter={setProviderFilter}
                 onChangeViewMode={setViewMode}
@@ -467,7 +476,9 @@ export function TrackerPageView() {
                   updatePreferences({ sleepTime })
                 }
                 onManageGlobalResets={() => setGlobalModalOpen(true)}
-                onManageBonusResets={() => setBonusAccountId(selectedAccount.id)}
+                onManageBonusResets={() =>
+                  setBonusAccountId(selectedAccount.id)
+                }
                 onJumpToAccounts={handleJumpToAccounts}
               />
             ) : null}
@@ -566,7 +577,9 @@ export function TrackerPageView() {
         locale={locale}
         now={effectiveNow}
         availableProviders={availableProviders}
-        defaultProvider={selectedAccount?.provider ?? availableProviders[0] ?? null}
+        defaultProvider={
+          selectedAccount?.provider ?? availableProviders[0] ?? null
+        }
         globalResets={state.globalResets}
         onAddGlobalReset={(draft) => {
           const outcome = addGlobalReset(draft);
@@ -658,7 +671,10 @@ export function TrackerPageView() {
           } else if (outcome === "up_to_date" || outcome === "empty") {
             pushToast({ variant: "info", title: dict.toasts.syncUpToDate });
           } else {
-            pushToast({ variant: "limit", title: dict.toasts.syncActionFailed });
+            pushToast({
+              variant: "limit",
+              title: dict.toasts.syncActionFailed,
+            });
           }
           return outcome;
         }}
@@ -667,7 +683,10 @@ export function TrackerPageView() {
           if (outcome === "pushed") {
             pushToast({ variant: "ready", title: dict.toasts.syncPushed });
           } else {
-            pushToast({ variant: "limit", title: dict.toasts.syncActionFailed });
+            pushToast({
+              variant: "limit",
+              title: dict.toasts.syncActionFailed,
+            });
           }
           return outcome;
         }}

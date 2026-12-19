@@ -1,5 +1,8 @@
 "use client";
 
+import { PROVIDER_PRESETS } from "@/features/accounts/presets";
+import type { AccountConfig, ProviderId } from "@/features/accounts/types";
+import { getDictionary, type Locale } from "@/lib/i18n";
 import {
   ArrowDown,
   Bell,
@@ -9,9 +12,6 @@ import {
   LayoutGrid,
   List,
 } from "lucide-react";
-import { PROVIDER_PRESETS } from "@/features/accounts/presets";
-import type { AccountConfig, ProviderId } from "@/features/accounts/types";
-import { getDictionary, type Locale } from "@/lib/i18n";
 
 export type AccountsViewMode = "cards" | "compact";
 
@@ -22,6 +22,8 @@ interface AccountsToolbarProps {
   viewMode: AccountsViewMode;
   upcomingGlobalCount: number;
   notificationsEnabled: boolean;
+  /** True when alerts also arrive while the app is closed (background push). */
+  notificationsInBackground?: boolean;
   onOpenGlobalResets: () => void;
   onToggleNotifications: () => void;
   onChangeProviderFilter: (filter: ProviderId | "all") => void;
@@ -43,6 +45,7 @@ export function AccountsToolbar({
   viewMode,
   upcomingGlobalCount,
   notificationsEnabled,
+  notificationsInBackground = false,
   onOpenGlobalResets,
   onToggleNotifications,
   onChangeProviderFilter,
@@ -140,6 +143,9 @@ export function AccountsToolbar({
           <button
             type="button"
             aria-pressed={notificationsEnabled}
+            title={
+              notificationsInBackground ? dict.push.buttonOnTitle : undefined
+            }
             onClick={onToggleNotifications}
             className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
               notificationsEnabled
@@ -152,7 +158,9 @@ export function AccountsToolbar({
             ) : (
               <Bell className="size-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span>{notificationsEnabled ? tRem.notifOn : tRem.notifEnable}</span>
+            <span>
+              {notificationsEnabled ? tRem.notifOn : tRem.notifEnable}
+            </span>
           </button>
 
           <a
@@ -163,9 +171,15 @@ export function AccountsToolbar({
             }}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 text-xs font-semibold text-ink transition-colors hover:border-accent/60 hover:text-accent motion-safe:active:scale-[0.98]"
           >
-            <CalendarClock className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+            <CalendarClock
+              className="size-3.5 shrink-0 text-accent"
+              aria-hidden="true"
+            />
             <span>{tAcc.jumpToSchedule}</span>
-            <ArrowDown className="size-3 shrink-0 text-ink-muted" aria-hidden="true" />
+            <ArrowDown
+              className="size-3 shrink-0 text-ink-muted"
+              aria-hidden="true"
+            />
           </a>
         </div>
       </div>

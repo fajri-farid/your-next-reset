@@ -4,7 +4,8 @@ export const en = {
   changelog: "Changelog",
   backToTracker: "Back",
   toggleTheme: "Toggle light or dark theme",
-  localOnlyNote: "Saved locally or synced encrypted. No login or account cookies.",
+  localOnlyNote:
+    "Saved locally or synced encrypted. No login or account cookies.",
   builtByPrefix: "Built by",
   corruptStorageBanner:
     "Saved data could not be loaded, so YourNextReset started fresh.",
@@ -201,7 +202,8 @@ export const en = {
     buttonError: "Sync issue",
     modalTitle: "Live Sync",
     setupHeadline: "Take your timers everywhere",
-    setupSubtitle: "Sync live across your laptop, phone, and other devices. No login.",
+    setupSubtitle:
+      "Sync live across your laptop, phone, and other devices. No login.",
     choiceNewTitle: "Start here",
     choiceNewBody: "Create a room & get a QR for your phone",
     choiceJoinTitle: "Join a room",
@@ -224,7 +226,8 @@ export const en = {
     pullingButton: "Pulling...",
     pushNowButton: "Push this device",
     pushingButton: "Sending...",
-    manualSyncHint: "Auto-sync runs live. Use these anytime to force a refresh.",
+    manualSyncHint:
+      "Auto-sync runs live. Use these anytime to force a refresh.",
     connectedHeadline: "Open on your phone or PC",
     connectedSubtitle: "Scan the QR or copy your link below.",
     privacyShort: "Encrypted in your browser",
@@ -245,11 +248,12 @@ export const en = {
     disconnectButton: "Disconnect",
     lastSyncedPrefix: "Synced",
     errorInvalidCode: "Enter a valid Sync Link or Sync Code.",
-    errorDecrypt: "Could not unlock this room. Check that the full link was copied.",
-    errorGeneric: "Could not connect right now. Check your connection and try again.",
+    errorDecrypt:
+      "Could not unlock this room. Check that the full link was copied.",
+    errorGeneric:
+      "Could not connect right now. Check your connection and try again.",
     conflictTitle: "This device already has timers",
-    conflictBody:
-      "Choose which set of accounts to keep for this sync room.",
+    conflictBody: "Choose which set of accounts to keep for this sync room.",
     conflictRemoteLabel: "Use synced room",
     conflictLocalLabel: "Keep this device",
     conflictAccountsSuffix: "accounts",
@@ -280,6 +284,32 @@ export const en = {
     notifReadyBody: "Your quota window has reset and is ready to use.",
     notifSoonTitle: "resets soon",
     notifSoonBodyPrefix: "Resets at",
+  },
+  push: {
+    buttonOnTitle: "Alerts on, even when the app is closed",
+    enabledToast: "Alerts on",
+    enabledToastBody: "You'll get them even when YourNextReset is closed.",
+    disabledToast: "Alerts turned off",
+    installToast: "Add YourNextReset to your Home Screen first",
+    installToastBody:
+      "In Safari, tap Share, then Add to Home Screen. Open the app from its icon and turn on alerts again.",
+    limitedToast: "Some alerts couldn't be scheduled today",
+    limitedToastBody:
+      "Calendar (.ics) reminders still work while the app is closed.",
+    errorToast: "Couldn't turn on alerts for when the app is closed",
+    errorToastBody:
+      "Alerts still work while this tab is open. Try again later.",
+    shortSoon: "{name} resets in 5 min",
+    shortReady: "{name} is ready to use",
+    weeklySoon: "{name}: weekly quota resets in 5 min",
+    weeklyReady: "{name}: weekly quota is back",
+    bonusExpiring: "{name}: reset voucher expires in 24 hours",
+    bonusScheduled: "{name}: bonus reset is ready",
+    globalSoon: "Global reset for {name} in 5 min",
+    globalReady: "Global reset for {name} is live",
+    allAccounts: "all accounts",
+    multiTitle: "{count} reset updates",
+    tapToOpen: "Tap to open YourNextReset.",
   },
   specialResets: {
     tabList: "Saved",

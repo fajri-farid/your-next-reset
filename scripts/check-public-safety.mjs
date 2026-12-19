@@ -103,6 +103,7 @@ function collectFilesRecursively(dirPath, results) {
 }
 
 function getStagedFiles() {
+  if (process.argv.includes("--files-only")) return [];
   try {
     const output = execFileSync("git", ["diff", "--cached", "--name-only"], {
       cwd: ROOT_DIR,
@@ -133,6 +134,7 @@ function main() {
   const targetFiles = [];
   collectFilesRecursively(path.join(ROOT_DIR, "src"), targetFiles);
   collectFilesRecursively(path.join(ROOT_DIR, "scripts"), targetFiles);
+  targetFiles.push(path.join(ROOT_DIR, "public", "sw.js"));
   collectFilesRecursively(path.join(ROOT_DIR, ".github"), targetFiles);
 
   for (const rootFile of [
