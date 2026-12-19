@@ -45,66 +45,9 @@ Anonymous Auth berjalan diam-diam di belakang layar tanpa memunculkan layar logi
 1. Di menu kiri, pilih **Build → Firestore Database**, lalu klik **Create database**.
 2. Pilih lokasi server terdekat (misalnya `asia-southeast2` untuk Jakarta atau `asia-southeast1` untuk Singapura).
 3. Pilih **Start in production mode**, lalu klik **Create**.
-4. Setelah database jadi, buka tab **Rules**, hapus isi bawaannya, tempel aturan di bawah ini, lalu klik **Publish**:
+4. Buka **Rules**, salin isi [firestore.rules](../firestore.rules), lalu klik **Publish**. Saat upgrade, deploy aplikasi lebih dulu, segera publikasikan rules dan muat ulang tab lama.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /syncRooms/{roomId} {
-      // Mencegah orang lain mengambil daftar semua room
-      allow list: if false;
-
-      // Wajib lewat sesi Anonymous Auth + panjang roomId valid
-      allow get: if request.auth != null
-        && roomId.size() >= 16
-        && roomId.size() <= 64;
-
-      // Buat room baru dengan validasi struktur dan batas ukuran 64 KB
-      allow create: if request.auth != null
-        && roomId.size() >= 16
-        && roomId.size() <= 64
-        && isValidRoomPayload(request.resource.data);
-
-      // Update hanya diterima jika writeHash cocok dengan pembuat room
-      allow update: if request.auth != null
-        && isValidRoomPayload(request.resource.data)
-        && request.resource.data.writeHash == resource.data.writeHash;
-
-      // Pembersihan dokumen ditangani otomatis lewat TTL (expiresAt)
-      allow delete: if false;
-    }
-
-    function isValidRoomPayload(data) {
-      return data.keys().hasOnly([
-          'schemaVersion',
-          'ciphertext',
-          'iv',
-          'writeHash',
-          'updatedAtMs',
-          'updatedByDeviceId',
-          'expiresAt'
-        ])
-        && data.schemaVersion == 1
-        && data.ciphertext is string
-        && data.ciphertext.size() > 0
-        && data.ciphertext.size() <= 65536
-        && data.iv is string
-        && data.iv.size() >= 12
-        && data.iv.size() <= 32
-        && data.writeHash is string
-        && data.writeHash.size() >= 32
-        && data.writeHash.size() <= 128
-        && data.updatedAtMs is int
-        && data.updatedByDeviceId is string
-        && data.updatedByDeviceId.size() >= 8
-        && data.updatedByDeviceId.size() <= 64
-        && data.expiresAt is timestamp
-        && data.expiresAt > request.time;
-    }
-  }
-}
-```
+Aturan satu dokumen masih didukung dan tetap menampilkan `writeHash`. Setelah rules baru aktif, simpan berikutnya memindahkan izin ke `syncRoomAuth`. Buat room baru jika ID lama tersebar karena migrasi tidak mencabut hash yang sudah disalin. Aplikasi menetapkan masa berlaku 90 hari dengan batas 91 hari untuk toleransi selisih jam.
 
 ---
 
@@ -114,10 +57,10 @@ Supaya room yang sudah tidak pernah dibuka lagi tidak menumpuk di database:
 
 1. Masih di menu **Firestore Database**, buka tab **Time-to-live (TTL)**.
 2. Klik **Create policy**.
-3. Isi:
-   - **Collection group:** `syncRooms`
-   - **Timestamp field:** `expiresAt`
-4. Klik **Create**.
+3. Buat dua policy (satu per koleksi):
+   - **Collection group:** `syncRooms` — **Timestamp field:** `expiresAt`
+   - **Collection group:** `syncRoomAuth` — **Timestamp field:** `expiresAt`
+4. Klik **Create** untuk masing-masing policy.
 
 Setiap kali ada pembaruan di room, aplikasi otomatis memperpanjang `expiresAt` sampai 90 hari ke depan.
 

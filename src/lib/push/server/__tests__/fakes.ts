@@ -14,6 +14,7 @@ export function createMemoryRepo() {
   const subs = new Map<string, PushSubscriptionRecord>();
   const syncRoomsExpired = { count: 0 };
 
+  let checkpoint: string | undefined;
   const repo: PushRepository = {
     async getRoom(tag) {
       return rooms.get(tag) ?? null;
@@ -45,8 +46,18 @@ export function createMemoryRepo() {
       if ([...subs.values()].some((sub) => sub.roomTag === tag)) return false;
       return rooms.delete(tag);
     },
-    async listRooms(limit) {
-      return [...rooms.entries()].slice(0, limit).map(([roomTag, room]) => ({ roomTag, room }));
+    async readMaintenanceCursor() {
+      return checkpoint;
+    },
+    async saveMaintenanceCursor(tag) {
+      checkpoint = tag ?? undefined;
+    },
+    async listRooms(limit, afterRoomTag) {
+      const sorted = [...rooms.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      const filtered = afterRoomTag
+        ? sorted.filter(([roomTag]) => roomTag > afterRoomTag)
+        : sorted;
+      return filtered.slice(0, limit).map(([roomTag, room]) => ({ roomTag, room }));
     },
     async listRoomSubscriptions(tag) {
       return [...subs.values()].filter((sub) => sub.roomTag === tag);

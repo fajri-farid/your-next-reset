@@ -45,10 +45,14 @@ Pilih juga kontak untuk `VAPID_SUBJECT`: URL situs (`https://domainkamu.com`) at
 
 ## 3. Tambah Firestore Rules untuk Data Push
 
-Data push hanya dibaca dan ditulis server (Firebase Admin). Tutup semua akses browser ke dua koleksi baru dengan menambahkan blok ini di samping rules `syncRooms`, lalu klik **Publish**:
+Data push hanya dibaca dan ditulis server (Firebase Admin). Aturan lengkap di [`firestore.rules`](../firestore.rules) sudah memblokir semua akses browser ke kedua koleksi ini. Jika kamu memakai rules kustom, tambahkan blok berikut di samping rules `syncRooms`, lalu klik **Publish**:
 
 ```javascript
     match /pushRooms/{roomTag} {
+      allow read, write: if false;
+    }
+
+    match /pushMaintenance/{job} {
       allow read, write: if false;
     }
 
@@ -94,9 +98,11 @@ Di **Project Settings → Environment Variables** (Production), tambahkan:
 | `VAPID_PRIVATE_KEY` | Private VAPID key |
 | `VAPID_SUBJECT` | `https://domainkamu.com` atau `mailto:kamu@domainkamu.com` |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Dari langkah 5 |
+| `QSTASH_URL` | Opsional. URL QStash region dari langkah 5 jika bukan bawaan |
 | `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | Dari langkah 4 |
 | `CRON_SECRET` | String acak minimal 16 karakter |
 | `PUSH_PUBLIC_BASE_URL` | Opsional. Origin production, misalnya `https://domainkamu.com` |
+| `PUSH_CLEANUP_SYNC_ROOMS` | Opsional. Isi `1` agar cron harian ikut menghapus room Live Sync kedaluwarsa |
 
 Lalu redeploy. `vercel.json` sudah berisi satu cron harian (`/api/push/cleanup`); Vercel mengirim `CRON_SECRET` bersamanya secara otomatis.
 
@@ -127,4 +133,8 @@ Syarat iOS: iOS 16.4 ke atas dan dibuka dari ikon Layar Utama. Mode Fokus bisa m
 
 ## Membersihkan Ruang Live Sync Kedaluwarsa
 
-TTL delete Firestore membutuhkan billing, jadi di Spark Plan gratis dokumen `syncRooms` yang kedaluwarsa bisa tetap tersimpan. Isi `PUSH_CLEANUP_SYNC_ROOMS=1` agar job pemeliharaan harian menghapus maksimal 300 ruang kedaluwarsa per hari.
+TTL delete Firestore membutuhkan billing, jadi di Spark Plan gratis dokumen `syncRooms` dan `syncRoomAuth` yang kedaluwarsa bisa tetap tersimpan. Isi `PUSH_CLEANUP_SYNC_ROOMS=1` agar job pemeliharaan harian menghapus maksimal 300 ruang kedaluwarsa (beserta dokumen auth pasangannya) per hari.
+
+## Operasional
+
+Pastikan proxy menimpa header IP klien. Batas berlaku per IP dan per instance. Cron memproses hingga 1.500 room per eksekusi dan menyimpan posisi di `pushMaintenance/daily`. Respons 404 dan 410 menghapus langganan. Untuk 400, 401, atau 403, periksa payload dan konfigurasi VAPID.

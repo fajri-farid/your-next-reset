@@ -46,7 +46,15 @@ export interface PushRepository {
     mutate: (current: PushRoomRecord) => PushRoomRecord | null,
   ): Promise<PushRoomRecord | null>;
   deleteIdleRoom(roomTag: string, beforeMs: number): Promise<boolean>;
-  listRooms(limit: number): Promise<Array<{ roomTag: string; room: PushRoomRecord }>>;
+  /** Lists up to `limit` rooms in deterministic document-id order, optionally starting after `afterRoomTag`. */
+  listRooms(
+    limit: number,
+    afterRoomTag?: string,
+  ): Promise<Array<{ roomTag: string; room: PushRoomRecord }>>;
+
+  /** Resume daily scans after the last fully processed page. */
+  readMaintenanceCursor(): Promise<string | undefined>;
+  saveMaintenanceCursor(roomTag: string | null): Promise<void>;
 
   listRoomSubscriptions(roomTag: string): Promise<PushSubscriptionRecord[]>;
   getSubscription(subId: string): Promise<PushSubscriptionRecord | null>;

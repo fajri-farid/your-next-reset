@@ -1,0 +1,141 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // Live Sync — Private Write Authorization (never readable by browsers)
+    // -------------------------------------------------------------------------
+    match /syncRoomAuth/{roomId} {
+      // Never expose `writeHash` to clients; rules validate it server-side only.
+      allow read: if false;
+
+      // Brand-new room creation, or one-time migration of a legacy room whose
+      // existing `syncRooms/{roomId}` document proves matching `writeHash` ownership.
+      allow create: if request.auth != null
+        && isValidRoomId(roomId)
+        && isValidAuthPayload(request.resource.data)
+        && matchesRoomWrite(roomId, request.resource.data)
+        && (
+          !exists(/databases/$(database)/documents/syncRooms/$(roomId))
+          || (
+            'writeHash' in get(/databases/$(database)/documents/syncRooms/$(roomId)).data
+            && get(/databases/$(database)/documents/syncRooms/$(roomId)).data.writeHash
+                == request.resource.data.writeHash
+          )
+        );
+
+      // Updates require matching `writeHash` and a fresh AES-GCM nonce (`lastIv`).
+      allow update: if request.auth != null
+        && isValidRoomId(roomId)
+        && isValidAuthPayload(request.resource.data)
+        && matchesRoomWrite(roomId, request.resource.data)
+        && request.resource.data.writeHash == resource.data.writeHash
+        && request.resource.data.lastIv != resource.data.lastIv;
+
+      // Cleanup is handled automatically by Firestore TTL (`expiresAt`) or Admin cron.
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Live Sync — Encrypted State Blobs (`AES-256-GCM`, 64 KB cap)
+    // -------------------------------------------------------------------------
+    match /syncRooms/{roomId} {
+      // Prevent listing or scraping all rooms.
+      allow list: if false;
+
+      // Require an Anonymous Auth session and a valid base64url roomId.
+      allow get: if request.auth != null && isValidRoomId(roomId);
+
+      // Must be written atomically alongside `syncRoomAuth/{roomId}` with matching IV.
+      allow create: if request.auth != null
+        && isValidRoomId(roomId)
+        && isValidRoomPayload(request.resource.data)
+        && matchesAuthWrite(roomId, request.resource.data);
+
+      // Updates must rotate `iv` and match the companion `syncRoomAuth` write in the same batch.
+      allow update: if request.auth != null
+        && isValidRoomId(roomId)
+        && isValidRoomPayload(request.resource.data)
+        && request.resource.data.iv != resource.data.iv
+        && matchesAuthWrite(roomId, request.resource.data);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Web Push — Server-Only (Firebase Admin SDK bypasses Security Rules)
+    // -------------------------------------------------------------------------
+    match /pushRooms/{roomTag} {
+      allow read, write: if false;
+    }
+
+    match /pushMaintenance/{job} {
+      allow read, write: if false;
+    }
+
+    match /pushSubscriptions/{subId} {
+      allow read, write: if false;
+    }
+
+    function isValidRoomId(roomId) {
+      return roomId.matches('^[A-Za-z0-9_-]{16,64}$');
+    }
+
+    function isValidExpiry(expiresAt) {
+      return expiresAt is timestamp
+        && expiresAt > request.time
+        && expiresAt <= request.time + duration.value(91, 'd');
+    }
+
+    // Require both documents to change, even if TTL removed only one of them.
+    function matchesRoomWrite(roomId, auth) {
+      let p = /databases/$(database)/documents/syncRooms/$(roomId);
+      let room = getAfter(p).data;
+      return room.iv == auth.lastIv && room.expiresAt == auth.expiresAt
+        && (!exists(p) || get(p).data.iv != room.iv);
+    }
+
+    function matchesAuthWrite(roomId, room) {
+      let p = /databases/$(database)/documents/syncRoomAuth/$(roomId);
+      let auth = getAfter(p).data;
+      return auth.lastIv == room.iv && auth.expiresAt == room.expiresAt
+        && (!exists(p) || get(p).data.lastIv != auth.lastIv);
+    }
+
+    function isValidAuthPayload(data) {
+      return data.keys().hasOnly(['writeHash', 'lastIv', 'proof', 'expiresAt'])
+        && data.writeHash is string
+        && data.writeHash.size() >= 32
+        && data.writeHash.size() <= 128
+        && data.lastIv is string
+        && data.lastIv.matches('^[A-Za-z0-9_-]{16}$')
+        // Merge writes inherit unchanged fields. Require a new value containing
+        // the private credential on every rotation, including partial updates.
+        && data.proof == data.lastIv + ':' + data.writeHash
+        && isValidExpiry(data.expiresAt);
+    }
+
+    function isValidRoomPayload(data) {
+      return data.keys().hasOnly([
+          'schemaVersion',
+          'ciphertext',
+          'iv',
+          'updatedAtMs',
+          'updatedByDeviceId',
+          'expiresAt'
+        ])
+        && data.schemaVersion == 1
+        && data.ciphertext is string
+        && data.ciphertext.size() > 0
+        && data.ciphertext.size() <= 65536
+        && data.iv is string
+        && data.iv.size() >= 12
+        && data.iv.size() <= 32
+        && data.updatedAtMs is int
+        && data.updatedAtMs > 0
+        && data.updatedByDeviceId is string
+        && data.updatedByDeviceId.size() >= 8
+        && data.updatedByDeviceId.size() <= 64
+        && isValidExpiry(data.expiresAt);
+    }
+  }
+}

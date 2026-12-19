@@ -76,22 +76,33 @@ describe("createWebPushSender", () => {
     );
   });
 
-  it("returns 'gone' for HTTP 404 and 410 WebPushErrors", async () => {
+  it("returns 'gone' for permanent HTTP 404 and 410 WebPushErrors", async () => {
     const sender = createWebPushSender(vapid);
-    mockSendNotification.mockRejectedValueOnce(new MockWebPushError("gone", 410));
-    expect(
-      await sender.send(subscription, payload, { ttlSeconds: 60, topic: "nr-t" }),
-    ).toBe("gone");
-
-    mockSendNotification.mockRejectedValueOnce(new MockWebPushError("not found", 404));
-    expect(
-      await sender.send(subscription, payload, { ttlSeconds: 60, topic: "nr-t" }),
-    ).toBe("gone");
+    for (const statusCode of [404, 410]) {
+      mockSendNotification.mockRejectedValueOnce(
+        new MockWebPushError(`status-${statusCode}`, statusCode),
+      );
+      expect(
+        await sender.send(subscription, payload, { ttlSeconds: 60, topic: "nr-t" }),
+      ).toBe("gone");
+    }
   });
 
-  it("returns 'failed' for transient WebPushErrors and generic network errors", async () => {
+  it.each([400, 401, 403])("keeps subscriptions on HTTP %i request errors", async (status) => {
+    mockSendNotification.mockRejectedValueOnce(new MockWebPushError("request rejected", status));
+    expect(await createWebPushSender(vapid).send(subscription, payload, {
+      ttlSeconds: 60, topic: "nr-t",
+    })).toBe("failed");
+  });
+
+  it("returns 'failed' for transient WebPushErrors (429/500) and generic network errors", async () => {
     const sender = createWebPushSender(vapid);
     mockSendNotification.mockRejectedValueOnce(new MockWebPushError("rate limit", 429));
+    expect(
+      await sender.send(subscription, payload, { ttlSeconds: 60, topic: "nr-t" }),
+    ).toBe("failed");
+
+    mockSendNotification.mockRejectedValueOnce(new MockWebPushError("server error", 500));
     expect(
       await sender.send(subscription, payload, { ttlSeconds: 60, topic: "nr-t" }),
     ).toBe("failed");

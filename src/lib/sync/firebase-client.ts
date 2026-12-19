@@ -52,7 +52,7 @@ export async function getFirebaseServices(): Promise<FirebaseServices> {
 
   if (!cachedServicesPromise) {
     cachedServicesPromise = (async () => {
-      const [{ getApp, getApps, initializeApp }, { getAuth, signInAnonymously }, { getFirestore }] =
+      const [{ getApp, getApps, initializeApp }, authSdk, { getFirestore }] =
         await Promise.all([
           import("firebase/app"),
           import("firebase/auth"),
@@ -60,12 +60,19 @@ export async function getFirebaseServices(): Promise<FirebaseServices> {
         ]);
 
       const app = getApps().length > 0 ? getApp() : initializeApp(config);
-      const auth = getAuth(app);
+      // Anonymous sign-in needs no popup or redirect iframe under the site's CSP.
+      const auth = authSdk.initializeAuth(app, {
+        persistence: [
+          authSdk.indexedDBLocalPersistence,
+          authSdk.browserLocalPersistence,
+          authSdk.browserSessionPersistence,
+        ],
+      });
       // Wait for persisted IndexedDB auth state before deciding whether a new
       // anonymous sign-in is needed, avoiding redundant sessions on every reload.
       await auth.authStateReady();
       if (!auth.currentUser) {
-        await signInAnonymously(auth);
+        await authSdk.signInAnonymously(auth);
       }
       const db = getFirestore(app);
       return { app, auth, db };

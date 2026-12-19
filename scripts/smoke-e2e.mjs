@@ -70,6 +70,19 @@ async function runChecks(baseUrl) {
     home.headers.get("x-frame-options") === "DENY",
     "GET / missing X-Frame-Options: DENY",
   );
+  const csp = home.headers.get("content-security-policy") ?? "";
+  assert(
+    csp.includes("script-src-attr 'none'") &&
+      csp.includes("https://firestore.googleapis.com") &&
+      !csp.includes("*.googleapis.com") &&
+      !csp.includes("'unsafe-eval'") &&
+      csp.includes("default-src 'self'") && csp.includes("frame-ancestors 'none'"),
+    "GET / missing expected Content-Security-Policy directives",
+  );
+  assert(
+    (home.headers.get("strict-transport-security") ?? "").includes("max-age=63072000"),
+    "GET / missing Strict-Transport-Security header",
+  );
 
   const pocket = await fetch(`${baseUrl}/pocket`, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

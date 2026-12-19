@@ -3,6 +3,9 @@ import { WebPushError, sendNotification } from "web-push";
 import type { PushServerConfig } from "./config";
 import type { PushSender } from "./types";
 
+/** Request or VAPID errors can affect every device. Only prune missing endpoints. */
+const PERMANENT_FAILURE_STATUSES = new Set([404, 410]);
+
 /**
  * Web Push implementation of `PushSender` using VAPID.
  * Sends with `urgency: high` so iOS does not defer delivery to a later wake-up window.
@@ -28,7 +31,7 @@ export function createWebPushSender(config: PushServerConfig["vapid"]): PushSend
         );
         return "sent";
       } catch (error) {
-        if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
+        if (error instanceof WebPushError && PERMANENT_FAILURE_STATUSES.has(error.statusCode)) {
           return "gone";
         }
         return "failed";

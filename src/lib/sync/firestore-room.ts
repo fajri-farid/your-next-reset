@@ -8,7 +8,17 @@ import { getFirebaseServices } from "./firebase-client";
 import type { SyncCredentials } from "./types";
 
 const SYNC_COLLECTION = "syncRooms";
+const SYNC_AUTH_COLLECTION = "syncRoomAuth";
 const ROOM_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days auto-expiry via Firestore TTL
+
+function isPermissionDeniedError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "permission-denied"
+  );
+}
 
 export interface RoomFetchResult {
   exists: boolean;
@@ -84,8 +94,14 @@ export async function fetchEncryptedRoom(
 }
 
 /**
- * Encrypts `state` client-side (`AES-256-GCM`) and writes it to `syncRooms/{roomId}`
- * with a fresh IV, one-way `writeHash`, and 90-day `expiresAt` timestamp.
+ * Encrypts `state` client-side (`AES-256-GCM`) and writes it atomically to
+ * `syncRooms/{roomId}` + write-only `syncRoomAuth/{roomId}` with a fresh IV,
+ * one-way `writeHash`, and 90-day `expiresAt` timestamp.
+ *
+ * Storing `writeHash` exclusively in `syncRoomAuth/{roomId}` prevents anyone who
+ * only has read access to `roomId` from reading `writeHash` and overwriting the room.
+ * If a self-hosted Firebase project has not published the split rules yet
+ * (`permission-denied`), falls back cleanly to the legacy single-document payload.
  *
  * Passes `minUpdatedAtMs` so a device whose clock lags behind another device by a few
  * seconds never writes a regressing `updatedAtMs` integer into the room document.
@@ -96,7 +112,7 @@ export async function writeEncryptedRoom(
   deviceId: string,
   minUpdatedAtMs?: number | null,
 ): Promise<RoomWriteResult> {
-  const [{ db }, { doc, setDoc, Timestamp }, encrypted, writeHash] =
+  const [{ db }, { doc, setDoc, Timestamp, writeBatch }, encrypted, writeHash] =
     await Promise.all([
       getFirebaseServices(),
       import("firebase/firestore"),
@@ -109,16 +125,40 @@ export async function writeEncryptedRoom(
     typeof minUpdatedAtMs === "number" && Number.isFinite(minUpdatedAtMs)
       ? Math.max(nowMs, Math.trunc(minUpdatedAtMs) + 1)
       : nowMs;
+  // A remote logical clock may be days ahead of the local wall clock.
+  const expiresAt = Timestamp.fromMillis(nowMs + ROOM_TTL_MS);
 
-  await setDoc(doc(db, SYNC_COLLECTION, credentials.roomId), {
+  const roomPayload = {
     schemaVersion: 1,
     ciphertext: encrypted.ciphertext,
     iv: encrypted.iv,
-    writeHash,
     updatedAtMs,
     updatedByDeviceId: deviceId,
-    expiresAt: Timestamp.fromMillis(updatedAtMs + ROOM_TTL_MS),
+    expiresAt,
+  };
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, SYNC_AUTH_COLLECTION, credentials.roomId), {
+    writeHash,
+    lastIv: encrypted.iv,
+    proof: `${encrypted.iv}:${writeHash}`,
+    expiresAt,
   });
+  batch.set(doc(db, SYNC_COLLECTION, credentials.roomId), roomPayload);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    if (!isPermissionDeniedError(error)) {
+      throw error;
+    }
+    // Backward-compatible fallback for Firebase deployments still running legacy
+    // single-collection `syncRooms` rules (rejected by hardened rules automatically).
+    await setDoc(doc(db, SYNC_COLLECTION, credentials.roomId), {
+      ...roomPayload,
+      writeHash,
+    });
+  }
 
   return { updatedAtMs, iv: encrypted.iv };
 }

@@ -1,5 +1,5 @@
 import { safeEqual } from "@/lib/push/server/hash";
-import { jsonResponse } from "@/lib/push/server/http";
+import { jsonResponse, logPushRouteError } from "@/lib/push/server/http";
 import { runDailyMaintenance } from "@/lib/push/server/maintenance-service";
 import { getPushRuntime, pushUnavailableResponse } from "@/lib/push/server/runtime";
 
@@ -26,7 +26,8 @@ export async function GET(request: Request): Promise<Response> {
       Date.now(),
     );
     return jsonResponse(200, summary);
-  } catch {
+  } catch (error) {
+    logPushRouteError("cleanup:GET", error);
     return jsonResponse(500, { error: "maintenance_failed" });
   }
 }

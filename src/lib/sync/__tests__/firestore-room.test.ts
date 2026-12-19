@@ -6,6 +6,12 @@ import { encryptStatePayload, generateSyncCredentials } from "../crypto";
 
 const mockGetDoc = vi.fn();
 const mockSetDoc = vi.fn();
+const mockBatchSet = vi.fn();
+const mockBatchCommit = vi.fn();
+const mockWriteBatch = vi.fn(() => ({
+  set: mockBatchSet,
+  commit: mockBatchCommit,
+}));
 const mockOnSnapshot = vi.fn();
 const mockDoc = vi.fn((_db: unknown, col: string, id: string) => ({ col, id }));
 const mockFromMillis = vi.fn((ms: number) => ({ toMillis: () => ms }));
@@ -18,6 +24,7 @@ vi.mock("firebase/firestore", () => ({
   doc: (...args: unknown[]) => mockDoc(...(args as [unknown, string, string])),
   getDoc: (...args: unknown[]) => mockGetDoc(...args),
   setDoc: (...args: unknown[]) => mockSetDoc(...args),
+  writeBatch: () => mockWriteBatch(),
   onSnapshot: (...args: unknown[]) => mockOnSnapshot(...args),
   Timestamp: { fromMillis: (ms: number) => mockFromMillis(ms) },
 }));
@@ -53,39 +60,84 @@ describe("firestore-room", () => {
     });
   });
 
-  it("encrypts and writes room payload with monotonic updatedAtMs and 90-day TTL", async () => {
+  it("encrypts and writes room + private auth doc atomically with monotonic updatedAtMs and 90-day TTL", async () => {
     const creds = generateSyncCredentials();
     const state = makeState("Claude Pro");
-    mockSetDoc.mockResolvedValueOnce(undefined);
+    mockBatchCommit.mockResolvedValueOnce(undefined);
 
-    const futureMin = Date.now() + 60_000;
+    const start = Date.now();
+    const futureMin = start + 3 * 86400000;
     const written = await writeEncryptedRoom(creds, state, "dev-1", futureMin);
 
     expect(written.updatedAtMs).toBe(Math.trunc(futureMin) + 1);
     expect(written.iv.length).toBeGreaterThan(10);
+    expect(mockBatchCommit).toHaveBeenCalledTimes(1);
+    expect(mockSetDoc).not.toHaveBeenCalled();
 
-    const [, payload] = mockSetDoc.mock.calls[0] as [
-      unknown,
+    const [authRef, authPayload] = mockBatchSet.mock.calls[0] as [
+      { col: string; id: string },
       Record<string, unknown>,
     ];
-    expect(payload.schemaVersion).toBe(1);
-    expect(payload.updatedByDeviceId).toBe("dev-1");
-    expect(payload.updatedAtMs).toBe(written.updatedAtMs);
-    expect(typeof payload.writeHash).toBe("string");
-    expect(mockFromMillis).toHaveBeenCalledWith(
-      written.updatedAtMs + 90 * 24 * 60 * 60 * 1000,
-    );
+    const [roomRef, roomPayload] = mockBatchSet.mock.calls[1] as [
+      { col: string; id: string },
+      Record<string, unknown>,
+    ];
+
+    expect(authRef).toEqual({ col: "syncRoomAuth", id: creds.roomId });
+    expect(typeof authPayload.writeHash).toBe("string");
+    expect(authPayload.lastIv).toBe(written.iv);
+    expect(authPayload.proof).toBe(`${written.iv}:${authPayload.writeHash}`);
+    expect(roomPayload).not.toHaveProperty("proof");
+
+    expect(roomRef).toEqual({ col: "syncRooms", id: creds.roomId });
+    expect(roomPayload.schemaVersion).toBe(1);
+    expect(roomPayload.updatedByDeviceId).toBe("dev-1");
+    expect(roomPayload.updatedAtMs).toBe(written.updatedAtMs);
+    // `writeHash` must NOT be stored on the readable `syncRooms` document.
+    expect("writeHash" in roomPayload).toBe(false);
+    const expires = mockFromMillis.mock.calls[0][0];
+    expect(expires).toBeGreaterThanOrEqual(start + 90 * 86400000);
+    expect(expires).toBeLessThanOrEqual(Date.now() + 90 * 86400000);
 
     // Verify fetchEncryptedRoom round-trips the exact ciphertext.
     mockGetDoc.mockResolvedValueOnce({
       exists: () => true,
-      data: () => payload,
+      data: () => roomPayload,
     });
     const fetched = await fetchEncryptedRoom(creds);
     expect(fetched.exists).toBe(true);
     expect(fetched.decryptFailed).toBe(false);
     expect(fetched.state?.accounts[0]?.label).toBe("Claude Pro");
     expect(fetched.iv).toBe(written.iv);
+  });
+
+  it("falls back to legacy single-doc write only on permission-denied for pre-split rules", async () => {
+    const creds = generateSyncCredentials();
+    const state = makeState("Legacy Host");
+    mockBatchCommit.mockRejectedValueOnce(
+      Object.assign(new Error("Missing or insufficient permissions"), {
+        code: "permission-denied",
+      }),
+    );
+    mockSetDoc.mockResolvedValueOnce(undefined);
+
+    await writeEncryptedRoom(creds, state, "dev-legacy");
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
+    const [ref, payload] = mockSetDoc.mock.calls[0] as [
+      { col: string; id: string },
+      Record<string, unknown>,
+    ];
+    expect(ref).toEqual({ col: "syncRooms", id: creds.roomId });
+    expect(typeof payload.writeHash).toBe("string");
+
+    // Non-permission errors must propagate without attempting fallback.
+    mockBatchCommit.mockRejectedValueOnce(
+      Object.assign(new Error("Service unavailable"), { code: "unavailable" }),
+    );
+    await expect(writeEncryptedRoom(creds, state, "dev-legacy")).rejects.toThrow(
+      "Service unavailable",
+    );
+    expect(mockSetDoc).toHaveBeenCalledTimes(1);
   });
 
   it("flags decryptFailed when room ciphertext cannot be decrypted with the key", async () => {

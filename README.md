@@ -177,4 +177,4 @@ pnpm build           # Build produksi
 
 Dibuat oleh [Fajri Farid](https://fajrifarid.com) ([GitHub](https://github.com/fajri-farid) · [LinkedIn](https://www.linkedin.com/in/muhfajrifarid/) · [Instagram](https://www.instagram.com/fajri_farid/)) dengan [lisensi MIT](./LICENSE).
 
-Versi rilis saat ini: **`v0.6.2`**. Catatan perubahan lengkap setiap versi tersedia di [CHANGELOG.md](./CHANGELOG.md).
+Versi rilis saat ini: **`v0.6.3`**. Catatan perubahan lengkap setiap versi tersedia di [CHANGELOG.md](./CHANGELOG.md).

@@ -1,7 +1,7 @@
 import { Receiver } from "@upstash/qstash";
 import { parseDeliverMessage } from "@/lib/push/contract";
 import { deliverRoomNotice } from "@/lib/push/server/deliver-service";
-import { jsonResponse, readJsonBody } from "@/lib/push/server/http";
+import { jsonResponse, logPushRouteError, readJsonBody } from "@/lib/push/server/http";
 import { DELIVER_PATH } from "@/lib/push/server/qstash-scheduler";
 import { getPushRuntime, pushUnavailableResponse } from "@/lib/push/server/runtime";
 
@@ -23,12 +23,14 @@ export async function POST(request: Request): Promise<Response> {
     nextSigningKey: runtime.config.qstash.nextSigningKey,
     devMode: false,
   });
+  const upstashRegion = request.headers.get("upstash-region")?.trim();
   try {
     await receiver.verify({
       signature,
       body: body.raw,
       url: `${runtime.config.publicBaseUrl}${DELIVER_PATH}`,
       clockTolerance: 5,
+      ...(upstashRegion ? { upstashRegion } : {}),
     });
   } catch {
     return jsonResponse(401, { error: "invalid_signature" });
@@ -45,7 +47,8 @@ export async function POST(request: Request): Promise<Response> {
       Date.now(),
     );
     return jsonResponse(result.status, { outcome: result.outcome });
-  } catch {
+  } catch (error) {
+    logPushRouteError("deliver:POST", error);
     return jsonResponse(500, { error: "deliver_failed" });
   }
 }

@@ -4,6 +4,22 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-19
+
+Perkuat perlindungan keamanan browser & **Live Sync**, tingkatkan keandalan layanan notifikasi latar belakang saat trafik ramai, dan perbarui dependensi patch terbaru.
+
+### Ditambahkan
+
+- **Perlindungan Header Keamanan Browser (CSP & HSTS)**: Menambahkan header `Content-Security-Policy` dan `Strict-Transport-Security` untuk membantu melindungi kunci **Live Sync** serta token notifikasi yang tersimpan di browser.
+- **Aturan Keamanan Firestore Resmi (`firestore.rules`)**: Menyertakan file aturan Firestore resmi di repository yang memisahkan otorisasi tulis (`syncRoomAuth`) agar tidak bisa dibaca browser serta membatasi masa berlaku room maksimal 91 hari (aplikasi menetapkan 90 hari).
+
+### Ditingkatkan
+
+- **Ketahanan Layanan Notifikasi Latar Belakang**: Pembatasan laju permintaan kini dipisah per pemanggil sebelum membaca isi permintaan, antrean besar dipecah otomatis agar tidak melampaui batas batch, pemeliharaan harian mendukung pagination lintas halaman, dan langganan perangkat yang ditolak permanen langsung dibersihkan.
+- **Pembaruan Patch & Pengecekan Keamanan**: Memperbarui **Next.js** (`16.5.3`) dan **Tailwind CSS** (`4.3.5`) serta memperluas pemindaian keamanan repo publik agar mencakup `docs/`, `vercel.json`, `firestore.rules`, dan semua varian header private key PEM.
+
+[Bandingkan v0.6.2 dan v0.6.3](https://github.com/fajri-farid/your-next-reset/compare/v0.6.2...v0.6.3)
+
 ## [0.6.2] - 2026-12-19
 
 Jaga notifikasi tetap sinkron dari **Pocket**, perluas pembacaan **Smart Paste** untuk desimal & zona waktu, dan perbaiki celah kuota mingguan serta notifikasi latar belakang.
