@@ -1,6 +1,6 @@
 import type { AccountConfig, GlobalResetEvent } from "@/features/accounts/types";
 import { resolveEffectiveWindowReset } from "./effective-reset";
-import { deriveEffectiveQuota } from "./quota-remaining";
+import { deriveEffectiveQuota, deriveWeeklyQuotaPace } from "./quota-remaining";
 import { deriveShortWindowStatus, deriveWeeklyWindowStatus } from "./window-calc";
 
 /** An account is usable only when every enabled window has capacity. */
@@ -67,5 +67,6 @@ export function deriveAccountAvailability(
   return {
     status, shortDerived, weeklyDerived, shortQuota, weeklyQuota,
     effectiveShort, effectiveWeekly, shortBlocked, weeklyBlocked, effectiveUnlockAt,
+    weeklyQuotaPace: deriveWeeklyQuotaPace(weeklyQuota, effectiveWeekly.nextScheduledResetAt, now),
   };
 }

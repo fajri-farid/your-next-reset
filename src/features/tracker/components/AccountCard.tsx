@@ -11,6 +11,7 @@ import type {
 import { AccountCardActions } from "@/features/tracker/components/AccountCardActions";
 import { AccountSpecialResetPills } from "@/features/tracker/components/AccountSpecialResetPills";
 import { QuotaChipButton } from "@/features/tracker/components/QuotaChipButton";
+import { WeeklyQuotaSummary } from "@/features/tracker/components/WeeklyQuotaSummary";
 import {
   getActiveAccountBonusResets,
   getApplicableGlobalResets,
@@ -25,7 +26,6 @@ import { getDictionary, type Locale } from "@/lib/i18n";
 import {
   formatClockHHMM,
   formatCountdown,
-  formatDurationShort,
   formatWeekdayClock,
 } from "@/lib/time/format";
 
@@ -55,12 +55,6 @@ const QUOTA_BAR_COLOR: Record<QuotaTone, string> = {
   healthy: "var(--nr-ready)",
   low: "var(--nr-soon)",
   critical: "var(--nr-limit)",
-};
-
-const QUOTA_PILL_TONE: Record<QuotaTone, string> = {
-  healthy: "border-status-ready/40 bg-status-ready/12 text-status-ready",
-  low: "border-status-soon/45 bg-status-soon/14 text-status-soon",
-  critical: "border-status-limit/45 bg-status-limit/14 text-status-limit",
 };
 
 /**
@@ -95,7 +89,7 @@ export function AccountCard({
 
   const {
     status, shortDerived, effectiveShort, shortQuota, weeklyQuota,
-    weeklyBlocked, effectiveUnlockAt, weeklyDerived, effectiveWeekly,
+    weeklyBlocked, effectiveUnlockAt, weeklyDerived, effectiveWeekly, weeklyQuotaPace,
   } = deriveAccountAvailability(account, globalResets, now);
   const activeBonuses = getActiveAccountBonusResets(account, now);
   const applicableGlobals = getApplicableGlobalResets(account, globalResets, now);
@@ -241,34 +235,7 @@ export function AccountCard({
 
       {weeklyDerived.enabled ? (
         <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-            <span className="inline-flex flex-wrap items-center gap-1.5 whitespace-nowrap">
-              <span>{tAcc.weeklyHorizon}</span>
-              {weeklyQuota ? (
-                <span
-                  title={`${tQ.checkedPrefix} ${formatQuotaAge(weeklyQuota.ageMinutes, locale)}`}
-                  className={`nr-tabular inline-flex h-5 items-center rounded-full border px-2 font-mono text-[10px] font-semibold whitespace-nowrap ${QUOTA_PILL_TONE[weeklyQuota.tone]} ${
-                    weeklyQuota.isStale ? "opacity-80" : ""
-                  }`}
-                >
-                  {weeklyQuota.remainingPct}% {tQ.leftSuffix}
-                </span>
-              ) : null}
-              {effectiveWeekly.source !== "normal" && effectiveWeekly.resetsAt ? (
-                <span className="inline-flex h-5 items-center rounded-full border border-accent/40 bg-accent/10 px-2 font-mono text-[10px] font-semibold whitespace-nowrap text-accent">
-                  {getSourceLabel(effectiveWeekly.source)}
-                </span>
-              ) : null}
-            </span>
-            <span className="nr-tabular font-mono whitespace-nowrap">
-              {effectiveWeekly.resetsAt
-                ? `${formatWeekdayClock(effectiveWeekly.resetsAt, locale)} · ${formatDurationShort(
-                    Math.ceil(effectiveWeekly.remainingMs / 60000),
-                    locale,
-                  )}`
-                : tAcc.weeklyReady}
-            </span>
-          </div>
+          <WeeklyQuotaSummary reset={effectiveWeekly} quota={weeklyQuota} pace={weeklyQuotaPace} locale={locale} />
           {effectiveWeekly.isEarlierThanNormal && effectiveWeekly.normalResetsAt ? (
             <p className="text-[11px] text-accent">
               {effectiveWeekly.isExpiryDeadline

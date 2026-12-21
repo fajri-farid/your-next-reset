@@ -16,6 +16,7 @@ import type {
   GlobalResetEvent,
 } from "@/features/accounts/types";
 import { QuotaChipButton } from "@/features/tracker/components/QuotaChipButton";
+import { WeeklyQuotaSummary } from "@/features/tracker/components/WeeklyQuotaSummary";
 import {
   getActiveAccountBonusResets,
 } from "@/features/tracker/engine/effective-reset";
@@ -28,7 +29,6 @@ import { getDictionary, type Locale } from "@/lib/i18n";
 import {
   formatClockHHMM,
   formatCountdown,
-  formatWeekdayClock,
 } from "@/lib/time/format";
 
 interface PocketAccountCardProps {
@@ -48,12 +48,6 @@ const QUOTA_BAR_COLOR: Record<QuotaTone, string> = {
   healthy: "var(--nr-ready)",
   low: "var(--nr-soon)",
   critical: "var(--nr-limit)",
-};
-
-const QUOTA_PILL_TONE: Record<QuotaTone, string> = {
-  healthy: "border-status-ready/40 bg-status-ready/12 text-status-ready",
-  low: "border-status-soon/45 bg-status-soon/14 text-status-soon",
-  critical: "border-status-limit/45 bg-status-limit/14 text-status-limit",
 };
 
 const STATUS_STRIPE: Record<DerivedWindowStatus, string> = {
@@ -93,7 +87,7 @@ export function PocketAccountCard({
 
   const {
     status, shortDerived, effectiveShort, effectiveWeekly, shortQuota, weeklyQuota,
-    weeklyBlocked, effectiveUnlockAt, weeklyDerived,
+    weeklyBlocked, effectiveUnlockAt, weeklyQuotaPace,
   } = deriveAccountAvailability(account, globalResets, now);
   const activeBonuses = getActiveAccountBonusResets(account, now);
   const activeBonusCount = activeBonuses.length;
@@ -114,9 +108,6 @@ export function PocketAccountCard({
         ? tSpec.sourceBanked
         : tSpec.sourceVoucher;
   const effectiveSourceLabel = getEffectiveSourceLabel(effectiveShort.source);
-  const displayWeeklyResetsAt =
-    effectiveWeekly.resetsAt ?? weeklyDerived.resetsAt;
-
   const blockedCountdown = weeklyBlocked && effectiveUnlockAt
     ? formatCountdown(+effectiveUnlockAt - +now)
     : "—";
@@ -253,28 +244,9 @@ export function PocketAccountCard({
           />
         ) : null}
 
-        {displayWeeklyResetsAt || weeklyQuota ? (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/65 pt-2 font-mono text-[11px] text-ink-muted">
-            <span className="inline-flex flex-wrap items-center gap-1.5">
-              <span>{tAcc.weeklyHorizon}</span>
-              {weeklyQuota ? (
-                <span
-                  className={`nr-tabular inline-flex h-4 items-center rounded-full border px-1.5 font-mono text-[10px] font-semibold whitespace-nowrap ${QUOTA_PILL_TONE[weeklyQuota.tone]}`}
-                >
-                  {weeklyQuota.remainingPct}% {tQ.leftSuffix}
-                </span>
-              ) : null}
-              {effectiveWeekly.source !== "normal" && effectiveWeekly.resetsAt ? (
-                <span className="inline-flex h-4 items-center rounded-full border border-accent/40 bg-accent/10 px-1.5 font-mono text-[10px] font-semibold whitespace-nowrap text-accent">
-                  {getEffectiveSourceLabel(effectiveWeekly.source)}
-                </span>
-              ) : null}
-            </span>
-            {displayWeeklyResetsAt ? (
-              <span className="font-semibold text-ink">
-                {formatWeekdayClock(displayWeeklyResetsAt, locale)}
-              </span>
-            ) : null}
+        {effectiveWeekly.resetsAt || weeklyQuota ? (
+          <div className="mt-2.5 flex flex-col gap-1.5 border-t border-border/65 pt-2">
+            <WeeklyQuotaSummary reset={effectiveWeekly} quota={weeklyQuota} pace={weeklyQuotaPace} locale={locale} compact />
           </div>
         ) : null}
       </div>

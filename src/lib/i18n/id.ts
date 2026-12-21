@@ -188,6 +188,8 @@ export const id: DeepStringRecord<I18nDictionary> = {
     clearButton: "Hapus %",
     checkedPrefix: "Dicatat",
     staleHint: "Catatan lama",
+    weeklyPaceDaily: "{quota} per hari sampai reset",
+    weeklyPaceUntilReset: "{quota} tersisa sampai reset",
     zeroMarksLimitHint: "0% otomatis menandai jendela ini Kena Limit.",
     hitLimitInferred: "Kena Limit (0% sisa)",
     progressAriaSuffix: "sisa kuota",

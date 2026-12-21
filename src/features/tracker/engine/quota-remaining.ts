@@ -32,6 +32,32 @@ export interface EffectiveQuotaSnapshot {
   inferredFromHitLimit: boolean;
 }
 
+export interface WeeklyQuotaPace {
+  kind: "daily" | "until-reset";
+  percent: number;
+  staleAgeMinutes: number | null;
+}
+
+/** Spreads a weekly quota check-in over the remaining 24-hour periods until reset. */
+export function deriveWeeklyQuotaPace(
+  quota: EffectiveQuotaSnapshot | null,
+  resetsAt: Date | null,
+  now: Date,
+): WeeklyQuotaPace | null {
+  if (!quota || quota.remainingPct <= 0 || !resetsAt) return null;
+
+  const remainingMs = resetsAt.getTime() - now.getTime();
+  if (!Number.isFinite(remainingMs) || remainingMs <= 0) return null;
+
+  const remainingDays = remainingMs / 86_400_000;
+  const staleAgeMinutes = quota.isStale ? quota.ageMinutes : null;
+
+  // Show the actual balance when less than one full day remains.
+  return remainingDays < 1
+    ? { kind: "until-reset", percent: quota.remainingPct, staleAgeMinutes }
+    : { kind: "daily", percent: quota.remainingPct / remainingDays, staleAgeMinutes };
+}
+
 /** Clamps any finite number into an integer percentage within `[0, 100]`. */
 export function clampRemainingPct(value: number): number {
   if (!Number.isFinite(value)) return 0;

@@ -182,6 +182,8 @@ export const en = {
     clearButton: "Clear %",
     checkedPrefix: "Checked",
     staleHint: "Older check-in",
+    weeklyPaceDaily: "{quota} per day until reset",
+    weeklyPaceUntilReset: "{quota} left until reset",
     zeroMarksLimitHint: "0% also marks this window as Hit Limit.",
     hitLimitInferred: "Hit Limit (0% left)",
     progressAriaSuffix: "remaining quota",

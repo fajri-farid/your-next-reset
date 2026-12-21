@@ -4,6 +4,15 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-25
+
+Atur pemakaian kuota mingguan dengan melihat berapa persen yang bisa kamu pakai per hari sampai reset.
+
+### Ditambahkan
+
+- Lihat patokan harian di kartu akun, daftar ringkas, dan **Pocket**. Jika sisa kuota `30%` dan reset dalam 2 hari 12 jam, patokannya `≈12% per hari`.
+- Saat reset tinggal kurang dari 24 jam, lihat persentase yang tersisa sampai reset. Catatan kuota berumur 12 jam atau lebih menampilkan kapan terakhir diperbarui.
+
 ## [0.6.3] - 2026-12-19
 
 Perkuat perlindungan keamanan browser & **Live Sync**, tingkatkan keandalan layanan notifikasi latar belakang saat trafik ramai, dan perbarui dependensi patch terbaru.

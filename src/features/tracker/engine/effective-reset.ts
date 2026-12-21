@@ -32,6 +32,8 @@ export interface EffectiveWindowReset {
   isExpiryDeadline: boolean;
   /** The underlying normal window reset time for side-by-side comparison. */
   normalResetsAt: Date | null;
+  /** Earliest upcoming reset, excluding on-demand bonus expiry deadlines. */
+  nextScheduledResetAt: Date | null;
 }
 
 export interface TodaySpecialResetMarker {
@@ -231,6 +233,7 @@ export function resolveEffectiveWindowReset(params: {
       isEarlierThanNormal: false,
       isExpiryDeadline: false,
       normalResetsAt: validNormal,
+      nextScheduledResetAt: null,
     };
   }
 
@@ -250,6 +253,9 @@ export function resolveEffectiveWindowReset(params: {
     isEarlierThanNormal,
     isExpiryDeadline: winner.isExpiryDeadline,
     normalResetsAt: validNormal,
+    nextScheduledResetAt: winner.isExpiryDeadline
+      ? candidates.find((candidate) => !candidate.isExpiryDeadline)?.at ?? null
+      : winner.at,
   };
 }
 

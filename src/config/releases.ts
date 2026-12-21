@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.6.3";
+export const CURRENT_VERSION = "0.7.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,28 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "0.7.0",
+    date: "2026-12-25",
+    isLatest: true,
+    en: {
+      summary: "Plan your weekly quota by seeing how much you can use each day until reset.",
+      added: [
+        "See the daily estimate on account cards, in the compact list, and in Pocket. With 30% left and 2 days 12 hours until reset, the estimate is about 12% per day.",
+        "With less than 24 hours until reset, see the percentage left until reset. Check-ins that are 12 hours old or older show when the quota was last updated.",
+      ],
+    },
+    id: {
+      summary: "Atur pemakaian kuota mingguan dengan melihat berapa persen yang bisa kamu pakai per hari sampai reset.",
+      added: [
+        "Lihat patokan harian di kartu akun, daftar ringkas, dan Pocket. Jika sisa kuota 30% dan reset dalam 2 hari 12 jam, patokannya sekitar 12% per hari.",
+        "Saat reset tinggal kurang dari 24 jam, lihat persentase yang tersisa sampai reset. Catatan kuota berumur 12 jam atau lebih menampilkan kapan terakhir diperbarui.",
+      ],
+    },
+  },
+  {
     version: "0.6.3",
     date: "2026-12-19",
-    isLatest: true,
+    isLatest: false,
     en: {
       summary:
         "Stronger browser and Live Sync security, more reliable background notification scheduling at scale, and patched framework dependencies.",

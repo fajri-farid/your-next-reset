@@ -18,6 +18,7 @@ import type {
   GlobalResetEvent,
 } from "@/features/accounts/types";
 import { QuotaChipButton } from "@/features/tracker/components/QuotaChipButton";
+import { WeeklyQuotaPaceLine } from "@/features/tracker/components/WeeklyQuotaPaceLine";
 import {
   getActiveAccountBonusResets,
 } from "@/features/tracker/engine/effective-reset";
@@ -71,7 +72,7 @@ export function CompactAccountRow({
   const tSpec = dict.specialResets;
   const {
     status, shortDerived, effectiveShort, shortQuota, weeklyQuota,
-    weeklyBlocked, effectiveUnlockAt,
+    weeklyBlocked, effectiveUnlockAt, weeklyQuotaPace,
   } = deriveAccountAvailability(account, globalResets, now);
   const activeBonuses = getActiveAccountBonusResets(account, now);
   const activeBonusCount = activeBonuses.length;
@@ -154,6 +155,7 @@ export function CompactAccountRow({
                 ? ` · ${isLimit ? tAcc.unlocksAt : tAcc.resetsAt} ${formatClockHHMM(shortDerived.resetsAt)}`
                 : ""}
           </p>
+          <WeeklyQuotaPaceLine pace={weeklyQuotaPace} locale={locale} />
         </div>
 
         <div className="nr-tabular shrink-0 font-mono text-lg font-bold tracking-tight text-ink">

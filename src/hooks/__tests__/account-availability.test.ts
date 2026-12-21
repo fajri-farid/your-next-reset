@@ -72,6 +72,57 @@ describe("account availability across independent windows", () => {
     expect(deriveAccountAvailability(state.accounts[0], [], now).status).toBe("READY");
   });
 
+  it("spreads weekly quota over fractional days and shows the age of stale check-ins", () => {
+    const tracked = applyPlatformResetState(base, a, hours(60), { now, scope: "weekly" });
+    const checked = updateWindowQuotaState(tracked, a, "weekly", 30, { now });
+    const account = checked.accounts[0];
+
+    expect(deriveAccountAvailability(account, [], now).weeklyQuotaPace).toEqual({
+      kind: "daily", percent: 12, staleAgeMinutes: null,
+    });
+    expect(deriveAccountAvailability(account, [], hours(12)).weeklyQuotaPace).toEqual({
+      kind: "daily", percent: 15, staleAgeMinutes: 720,
+    });
+    expect(deriveAccountAvailability(account, [], hours(36)).weeklyQuotaPace).toMatchObject({
+      kind: "daily", percent: 30,
+    });
+    expect(deriveAccountAvailability(account, [], hours(37)).weeklyQuotaPace).toMatchObject({
+      kind: "until-reset", percent: 30,
+    });
+    expect(deriveAccountAvailability(account, [], hours(60)).weeklyQuotaPace).toBeNull();
+  });
+
+  it("requires a known weekly reset and a positive quota check-in", () => {
+    const tracked = applyPlatformResetState(base, a, hours(60), { now, scope: "weekly" });
+    const balanceOnly = updateWindowQuotaState(base, a, "weekly", 30, { now });
+    const empty = updateWindowQuotaState(tracked, a, "weekly", 0, { now });
+    const disabled = updateWindowQuotaState(tracked, a, "weekly", 30, { now }).accounts[0];
+    const disabledAccount = { ...disabled, weeklyRule: { ...disabled.weeklyRule, enabled: false } };
+
+    for (const account of [tracked.accounts[0], balanceOnly.accounts[0], empty.accounts[0], disabledAccount]) {
+      expect(deriveAccountAvailability(account, [], now).weeklyQuotaPace).toBeNull();
+    }
+  });
+
+  it("uses an earlier scheduled weekly reset even if a voucher expires first", () => {
+    const tracked = applyPlatformResetState(base, a, hours(72), { now, scope: "weekly" });
+    const checked = updateWindowQuotaState(tracked, a, "weekly", 30, { now }).accounts[0];
+    const view = deriveAccountAvailability({
+      ...checked,
+      bonusResets: [{
+        id: "voucher", kind: "voucher", mode: "on-demand", scope: "weekly",
+        scheduledAt: null, expiresAt: hours(6).toISOString(), label: null,
+        usedAt: null, createdAt: now.toISOString(),
+      }],
+    }, [{
+      id: "global", target: "all", scope: "weekly", resetsAt: hours(48).toISOString(),
+      label: null, createdAt: now.toISOString(),
+    }], now);
+
+    expect(view.effectiveWeekly.isExpiryDeadline).toBe(true);
+    expect(view.weeklyQuotaPace).toMatchObject({ kind: "daily", percent: 15 });
+  });
+
   it("honors explicit short lock over pasted capacity", () => {
     const bundle = parseSmartQuotaPaste("20% left Resets in 2h", now)!;
     const state = applySmartQuotaBundleState(base, a, bundle, { now, forceHitLimit: true });
