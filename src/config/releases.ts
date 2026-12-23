@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.7.0";
+export const CURRENT_VERSION = "0.8.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,30 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.7.0",
+    version: "0.8.0",
     date: "2026-12-25",
     isLatest: true,
+    en: {
+      summary: "Find out when to Say Hi on each AI account before you start work.",
+      added: [
+        "Open Say Hi Planner and choose Add plan. Set a work start time and select accounts to see when to Say Hi and when each account is expected to reset.",
+        "The planner follows each account’s reset rules and timer status. By default, it aims for one hour before reset when work starts and staggers accounts from the same provider by 30 minutes where possible.",
+        "Choose Save plan to reopen the schedule in the same browser. Saved plans are removed automatically when work starts.",
+      ],
+    },
+    id: {
+      summary: "Tentukan kapan perlu Say Hi di setiap akun AI sebelum mulai kerja.",
+      added: [
+        "Buka Planner Say Hi dan pilih Tambah rencana. Isi jam mulai kerja dan pilih akun untuk melihat saran jam Say Hi beserta perkiraan reset masing-masing.",
+        "Planner mengikuti aturan reset dan kondisi timer tiap akun. Secara bawaan, targetnya satu jam sebelum reset saat kerja dimulai, dengan jeda 30 menit untuk akun dari platform yang sama jika memungkinkan.",
+        "Pilih Simpan rencana untuk membuka kembali jadwal di browser yang sama. Rencana otomatis terhapus saat jam mulai kerja tiba.",
+      ],
+    },
+  },
+  {
+    version: "0.7.0",
+    date: "2026-12-25",
+    isLatest: false,
     en: {
       summary: "Plan your weekly quota by seeing how much you can use each day until reset.",
       added: [

@@ -4,6 +4,16 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-25
+
+Tentukan kapan perlu Say Hi di setiap akun AI sebelum mulai kerja.
+
+### Ditambahkan
+
+- Buka **Planner Say Hi** dan pilih **Tambah rencana**. Isi jam mulai kerja dan pilih akun untuk melihat saran jam Say Hi beserta perkiraan reset masing-masing.
+- Planner mengikuti aturan reset dan kondisi timer tiap akun. Secara bawaan, targetnya satu jam sebelum reset saat kerja dimulai, dengan jeda 30 menit untuk akun dari platform yang sama jika memungkinkan.
+- Pilih **Simpan rencana** untuk membuka kembali jadwal di browser yang sama. Rencana otomatis terhapus saat jam mulai kerja tiba.
+
 ## [0.7.0] - 2026-12-25
 
 Atur pemakaian kuota mingguan dengan melihat berapa persen yang bisa kamu pakai per hari sampai reset.

@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { AccountConfig, ProviderId } from "@/features/accounts/types";
+import { SayHiPlanner } from "@/features/planner/components/SayHiPlanner";
 import { useAlertsToggle } from "@/features/push/hooks/use-alerts-toggle";
 import type { AccountsViewMode } from "@/features/tracker/components/AccountsToolbar";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
@@ -228,10 +229,10 @@ export function TrackerPageView() {
             </div>
           </div>
         ) : state.accounts.length === 0 ? (
-          <EmptyAccountsState
-            dict={dict.accountsSection}
-            onQuickAdd={actions.handleQuickAdd}
-          />
+          <>
+            <EmptyAccountsState dict={dict.accountsSection} onQuickAdd={actions.handleQuickAdd} />
+            <SayHiPlanner accounts={state.accounts} now={new Date(state.updatedAt)} locale={locale} />
+          </>
         ) : (
           <TrackerLiveBoard
             state={state}
