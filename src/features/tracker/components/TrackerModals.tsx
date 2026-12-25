@@ -141,6 +141,7 @@ export function TrackerModals({
           onClose={onCloseAccountModal}
           locale={locale}
           editingAccount={editingAccount}
+          existingAccounts={state.accounts}
           onSave={onSaveAccount}
         />
       )}

@@ -1,4 +1,7 @@
-import { createAccountFromPreset } from "@/features/accounts/presets";
+import {
+  createAccountFromPreset,
+  suggestNextAccountLabel,
+} from "@/features/accounts/presets";
 import type {
   AccountConfig,
   AccountWorkMode,
@@ -33,8 +36,11 @@ export function addAccountState(
   draft: AccountDraftInput,
   now: Date = new Date(),
 ): { next: AppStateV1; account: AccountConfig } {
+  const label =
+    draft.label.trim() ||
+    suggestNextAccountLabel(draft.provider, prev.accounts);
   const base = createAccountFromPreset(draft.provider, {
-    label: draft.label,
+    label,
     launcherUrl: draft.launcherUrl,
     workMode: draft.workMode,
     poolName: draft.poolName,
@@ -56,20 +62,14 @@ export function addAccountState(
   };
 }
 
-/** Adds an account from a provider preset, appending `#2`, `#3`, ... on duplicates. */
+/** Adds an account from a provider preset with automatic sequential numbering (`Claude 2`, ...). */
 export function quickAddPresetState(
   prev: AppStateV1,
   provider: ProviderId,
   now: Date = new Date(),
 ): { next: AppStateV1; account: AccountConfig } {
-  const base = createAccountFromPreset(provider, { now });
-  const sameProviderCount = prev.accounts.filter(
-    (item) => item.provider === provider,
-  ).length;
-  const account: AccountConfig =
-    sameProviderCount > 0
-      ? { ...base, label: `${base.label} #${sameProviderCount + 1}` }
-      : base;
+  const label = suggestNextAccountLabel(provider, prev.accounts);
+  const account = createAccountFromPreset(provider, { label, now });
 
   return {
     account,
