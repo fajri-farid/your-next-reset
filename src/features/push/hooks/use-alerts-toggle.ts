@@ -73,6 +73,7 @@ export function useAlertsToggle(input: {
 
   const browser = useBrowserNotifications(
     state.accounts,
+    state.globalResets,
     now,
     locale,
     push.active && healthy,

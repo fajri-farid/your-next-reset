@@ -8,16 +8,22 @@ import type { AccountConfig, GlobalResetEvent } from "@/features/accounts/types"
 import { SayHiPlanEditor } from "@/features/planner/components/SayHiPlanEditor";
 import { SayHiPlanResults } from "@/features/planner/components/SayHiPlanResults";
 import type { SayHiPlanRow } from "@/features/planner/engine/say-hi";
+import { useMinuteClock } from "@/features/planner/hooks/use-minute-clock";
+import { formatPlanDateTime } from "@/features/planner/utils/planner-clock";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { LocalSayHiPlanAdapter, type SavedSayHiPlan } from "@/lib/storage/say-hi-plan-adapter";
 
 const storage = new LocalSayHiPlanAdapter();
 
-/** Shows saved plans by default and opens a fresh draft only when requested. */
-export function SayHiPlanner({ accounts, globalResets, now, locale }: {
+/**
+ * Isolated Say Hi Planner section driven by a minute-aligned clock instead of the
+ * tracker board's 1-second timer tick. Shows saved plans by default and opens a fresh
+ * draft only when requested.
+ */
+export function SayHiPlanner({ accounts, globalResets, fallbackNow, locale }: {
   accounts: AccountConfig[];
   globalResets?: GlobalResetEvent[];
-  now: Date;
+  fallbackNow: string;
   locale: Locale;
 }) {
   const copy = getDictionary(locale).sayHiPlanner;
@@ -26,9 +32,13 @@ export function SayHiPlanner({ accounts, globalResets, now, locale }: {
   const [editing, setEditing] = useState(false);
   const [plans, setPlans] = useState(() => storage.load());
   const [pendingDelete, setPendingDelete] = useState<SavedSayHiPlan | null>(null);
-  const format = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-GB", {
-    dateStyle: "medium", timeStyle: "short", hourCycle: "h23",
-  });
+
+  const hasSavedPlans = (plans?.length ?? 0) > 0;
+  const { now, refreshNow } = useMinuteClock(
+    editing || hasSavedPlans,
+    fallbackNow,
+    fallbackNow,
+  );
   const visiblePlans = plans?.filter((plan) => plan.workAt > now) ?? null;
   const nextExpiry = plans?.reduce((earliest, plan) => Math.min(earliest, +plan.workAt), Infinity) ?? Infinity;
 
@@ -65,14 +75,21 @@ export function SayHiPlanner({ accounts, globalResets, now, locale }: {
     };
   }, [nextExpiry]);
 
+  function openEditor() {
+    refreshNow();
+    setEditing(true);
+  }
+
   function closeEditor() {
     setEditing(false);
     requestAnimationFrame(() => addButton.current?.focus());
   }
 
   function save(workAt: Date, rows: SayHiPlanRow[]) {
+    const savedAt = refreshNow();
+    if (workAt <= savedAt) return;
     const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, "0")).join("");
-    const saved = storage.save({ id, workAt, savedAt: new Date(), rows });
+    const saved = storage.save({ id, workAt, savedAt, rows });
     pushToast({ variant: saved ? "ready" : "soon", title: saved ? copy.planSaved : copy.planStorageError });
     if (saved) {
       setPlans(storage.load());
@@ -100,7 +117,7 @@ export function SayHiPlanner({ accounts, globalResets, now, locale }: {
           {copy.title}
         </h2>
         {!editing && accounts.length > 0 && (
-          <button ref={addButton} type="button" onClick={() => setEditing(true)}
+          <button ref={addButton} type="button" onClick={openEditor}
             className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-ink hover:bg-accent/85">
             <Plus aria-hidden="true" className="size-4" />{copy.addPlan}
           </button>
@@ -119,7 +136,7 @@ export function SayHiPlanner({ accounts, globalResets, now, locale }: {
               <details className="group/saved rounded-xl border border-border bg-surface-elevated/50">
                 <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 py-2 [&::-webkit-details-marker]:hidden">
                   <span className="min-w-0">
-                    <time dateTime={plan.workAt.toISOString()} className="nr-tabular block text-sm font-semibold">{format.format(plan.workAt)}</time>
+                    <time dateTime={plan.workAt.toISOString()} className="nr-tabular block text-sm font-semibold">{formatPlanDateTime(plan.workAt, locale)}</time>
                     <span className="block break-words text-xs text-ink-muted">{plan.rows.map(({ account }) => account.label).join(", ")}</span>
                   </span>
                   <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-ink-muted group-open/saved:rotate-180" />
@@ -139,7 +156,7 @@ export function SayHiPlanner({ accounts, globalResets, now, locale }: {
       {pendingDelete && (
         <Dialog open onClose={() => setPendingDelete(null)} title={copy.deletePlan} closeLabel={copy.closePlanDialog}>
           <div className="grid gap-4 p-4">
-            <p className="text-sm text-ink-muted">{copy.confirmPlanDelete} <strong>{format.format(pendingDelete.workAt)}</strong>?</p>
+            <p className="text-sm text-ink-muted">{copy.confirmPlanDelete} <strong>{formatPlanDateTime(pendingDelete.workAt, locale)}</strong>?</p>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => setPendingDelete(null)} className="min-h-10 cursor-pointer rounded-lg border border-border px-3 text-sm hover:bg-surface-elevated">{copy.cancelPlanDelete}</button>
               <button type="button" onClick={remove} className="min-h-10 cursor-pointer rounded-lg border border-status-limit bg-status-limit/10 px-3 text-sm font-semibold text-status-limit hover:bg-status-limit/15">{copy.deletePlan}</button>

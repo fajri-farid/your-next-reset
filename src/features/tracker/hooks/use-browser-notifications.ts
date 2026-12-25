@@ -2,9 +2,12 @@
 
 import type {
   AccountConfig,
-  DerivedWindowStatus,
+  GlobalResetEvent,
 } from "@/features/accounts/types";
-import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
+import {
+  evaluateBrowserAlerts,
+  type AccountAlertSnapshot,
+} from "@/features/tracker/engine/tab-alert-state";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { showAppNotification } from "@/lib/notifications/service-worker";
 import { formatClockHHMM } from "@/lib/time/format";
@@ -25,7 +28,8 @@ function isNotificationSupported(): boolean {
 
 /**
  * Opt-in in-tab notifications that alert users when an active or cooldown quota window
- * transitions to `READY` or enters `RESET_SOON` while the page is open.
+ * transitions to `READY`, reaches an earlier scheduled global/bonus reset, or enters
+ * `RESET_SOON` while the page is open.
  *
  * Notifications are posted through the service worker so they also appear on iOS
  * home-screen apps and Android. Pass `suppressed` while background push alerts are
@@ -33,6 +37,7 @@ function isNotificationSupported(): boolean {
  */
 export function useBrowserNotifications(
   accounts: AccountConfig[],
+  globalResets: readonly GlobalResetEvent[] | undefined,
   now: Date | null,
   locale: Locale,
   suppressed = false,
@@ -40,7 +45,7 @@ export function useBrowserNotifications(
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [internalNow, setInternalNow] = useState<Date | null>(null);
-  const prevStatusRef = useRef<Map<string, DerivedWindowStatus>>(new Map());
+  const prevSnapshotsRef = useRef<Map<string, AccountAlertSnapshot>>(new Map());
   const seededRef = useRef(false);
 
   // When callers omit a parent 1-second clock, run a lightweight 5s check only while enabled.
@@ -109,48 +114,51 @@ export function useBrowserNotifications(
     }, [enabled]);
 
   useEffect(() => {
-    if (!activeNow || !enabled || !isNotificationSupported()) {
+    if (!enabled) {
+      // Reset tracking when alerts are turned off so re-enabling never replays stale events.
+      seededRef.current = false;
+      prevSnapshotsRef.current.clear();
+      return;
+    }
+    if (!activeNow || !isNotificationSupported()) {
       return;
     }
     if (window.Notification.permission !== "granted") {
       return;
     }
 
+    const { nextSnapshots, alerts } = evaluateBrowserAlerts({
+      accounts,
+      globalResets,
+      previous: prevSnapshotsRef.current,
+      seeded: seededRef.current,
+      now: activeNow,
+    });
+
+    // Always advance snapshots even while suppressed so re-enabling never replays old alerts.
+    prevSnapshotsRef.current = nextSnapshots;
+    seededRef.current = true;
+
+    if (suppressed || alerts.length === 0) {
+      return;
+    }
+
     const dict = getDictionary(locale).reminders;
-    const nextMap = new Map<string, DerivedWindowStatus>();
-
-    for (const account of accounts) {
-      const derived = deriveAccountAvailability(account, undefined, activeNow);
-      nextMap.set(account.id, derived.status);
-
-      if (!seededRef.current) continue;
-      const prevStatus = prevStatusRef.current.get(account.id);
-      if (!prevStatus || prevStatus === derived.status) continue;
-
-      // Still track transitions while suppressed so re-enabling never replays old alerts.
-      if (suppressed) continue;
-
-      if (derived.status === "READY") {
-        void showAppNotification(`${account.label} ${dict.notifReadyTitle}`, {
+    for (const alert of alerts) {
+      if (alert.kind === "ready") {
+        void showAppNotification(`${alert.accountLabel} ${dict.notifReadyTitle}`, {
           body: dict.notifReadyBody,
-          tag: `nextreset-ready-${account.id}`,
+          tag: `nextreset-ready-${alert.accountId}`,
         });
-      } else if (prevStatus === "ACTIVE" && derived.status === "RESET_SOON") {
-        const resetClock = derived.shortDerived.resetsAt
-          ? formatClockHHMM(derived.shortDerived.resetsAt)
-          : "";
-        void showAppNotification(`${account.label} ${dict.notifSoonTitle}`, {
-          body: resetClock
-            ? `${dict.notifSoonBodyPrefix} ${resetClock}`
-            : dict.notifSoonTitle,
-          tag: `nextreset-soon-${account.id}`,
+      } else {
+        const resetClock = formatClockHHMM(alert.resetsAt);
+        void showAppNotification(`${alert.accountLabel} ${dict.notifSoonTitle}`, {
+          body: `${dict.notifSoonBodyPrefix} ${resetClock}`,
+          tag: `nextreset-soon-${alert.accountId}`,
         });
       }
     }
-
-    prevStatusRef.current = nextMap;
-    seededRef.current = true;
-  }, [accounts, activeNow, enabled, locale, suppressed]);
+  }, [accounts, globalResets, activeNow, enabled, locale, suppressed]);
 
   return {
     supported,

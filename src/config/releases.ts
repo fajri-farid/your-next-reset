@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.8.0";
+export const CURRENT_VERSION = "0.8.1";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,40 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.8.0",
+    version: "0.8.1",
     date: "2026-12-25",
     isLatest: true,
+    en: {
+      summary:
+        "Keep browser tab titles and alerts aligned with your nearest reset, and make Say Hi Planner lighter while the page stays open.",
+      added: [],
+      improved: [
+        "Say Hi Planner now refreshes only on minute boundaries or when you edit a schedule, and pauses background work while idle, closed, or in a hidden tab.",
+      ],
+      fixed: [
+        "Browser tab titles on the main tracker and Pocket now follow an earlier scheduled Global Reset or Banked / Voucher reset, including the Soon indicator within 30 minutes.",
+        "In-tab browser alerts now follow your nearest scheduled Global Reset or bonus reset, stay quiet when you manually click Reset timer, and avoid replaying missed alerts when re-enabled.",
+        "When a limited account has an on-demand voucher expiring before a scheduled Global Reset, the unlock countdown now stays aligned with the earlier Global Reset.",
+      ],
+    },
+    id: {
+      summary:
+        "Jaga judul tab browser dan notifikasi tetap kompak dengan jadwal reset terdekat, serta buat Planner Say Hi lebih ringan saat halaman dibuka lama.",
+      added: [],
+      improved: [
+        "Bagian Planner Say Hi kini hanya menyegarkan tampilan saat berganti menit atau saat kamu mengubah jadwal, dan berhenti bekerja di latar belakang saat kosong, tertutup, atau tab tidak sedang dibuka.",
+      ],
+      fixed: [
+        "Judul tab di halaman utama dan Pocket kini menampilkan sisa waktu Global Reset atau Banked / Voucher terjadwal yang lebih dekat dari timer normal, termasuk status Soon saat tinggal 30 menit atau kurang.",
+        "Notifikasi saat tab terbuka kini mengingatkan jadwal Global Reset dan bonus terjadwal terdekat, tidak terpicu saat kamu menekan Reset timer secara manual, serta tidak mengulang alarm lama saat Notifikasi dinyalakan kembali.",
+        "Saat akun sedang kena limit dan ada voucher on-demand yang hangus lebih awal daripada Global Reset, waktu buka kembali kini tetap mengikuti Global Reset terdekat.",
+      ],
+    },
+  },
+  {
+    version: "0.8.0",
+    date: "2026-12-25",
+    isLatest: false,
     en: {
       summary: "Find out when to Say Hi on each AI account before you start work.",
       added: [

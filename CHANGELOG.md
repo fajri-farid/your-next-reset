@@ -4,6 +4,22 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-25
+
+Jaga judul tab browser dan notifikasi tetap kompak dengan jadwal reset terdekat, serta buat **Planner Say Hi** lebih ringan saat halaman dibuka lama.
+
+### Ditingkatkan
+
+- **Planner Say Hi lebih ringan & hemat baterai**: Bagian **Planner Say Hi** kini hanya menyegarkan tampilan saat berganti menit atau saat kamu mengubah jadwal, dan berhenti bekerja di latar belakang saat kosong, tertutup, atau tab tidak sedang dibuka.
+
+### Diperbaiki
+
+- **Judul tab browser ikuti jadwal reset terdekat**: Judul tab di halaman utama dan **Pocket** kini menampilkan sisa waktu **Global Reset** atau **Banked / Voucher** terjadwal yang lebih dekat dari timer normal, termasuk status `Soon` saat tinggal 30 menit atau kurang.
+- **Notifikasi browser ikuti jadwal terdekat & tanpa alarm palsu**: Notifikasi saat tab terbuka kini mengingatkan jadwal **Global Reset** dan bonus terjadwal terdekat, tidak terpicu saat kamu menekan **Reset timer** secara manual, serta tidak mengulang alarm lama saat **Notifikasi** dinyalakan kembali.
+- **Waktu buka limit saat voucher hangus lebih cepat**: Saat akun sedang kena limit dan ada voucher _on-demand_ yang hangus lebih awal daripada **Global Reset**, waktu buka kembali kini tetap mengikuti **Global Reset** terdekat.
+
+[Bandingkan v0.8.0 dan v0.8.1](https://github.com/fajri-farid/your-next-reset/compare/v0.8.0...v0.8.1)
+
 ## [0.8.0] - 2026-12-25
 
 Tentukan kapan perlu Say Hi di setiap akun AI sebelum mulai kerja.

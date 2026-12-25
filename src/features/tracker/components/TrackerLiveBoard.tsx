@@ -5,7 +5,6 @@ import type {
   AppStateV1,
   ProviderId,
 } from "@/features/accounts/types";
-import { SayHiPlanner } from "@/features/planner/components/SayHiPlanner";
 import { AccountCard } from "@/features/tracker/components/AccountCard";
 import {
   AccountsToolbar,
@@ -109,7 +108,6 @@ export function TrackerLiveBoard({
 
   return (
     <>
-      <SayHiPlanner accounts={state.accounts} globalResets={state.globalResets} now={effectiveNow} locale={locale} />
       <section
         id="accounts-section"
         className="flex scroll-mt-4 flex-col gap-3"
