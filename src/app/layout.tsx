@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { SITE_CONFIG, getPublicSiteOrigin } from "@/config/site";
 import "./globals.css";
@@ -69,6 +70,7 @@ export default function RootLayout({
         <script>{COLOR_SCHEME_INIT_SCRIPT}</script>
       </head>
       <body className="min-h-full flex flex-col">
+        <ServiceWorkerRegistrar />
         <ToastProvider>{children}</ToastProvider>
         {process.env.VERCEL === "1" && <Analytics />}
       </body>

@@ -129,8 +129,8 @@ async function runChecks(baseUrl) {
     "GET /sw.js missing no-store Cache-Control header",
   );
   assert(
-    swText.includes("showNotification"),
-    "GET /sw.js missing push notification handler",
+    swText.includes("showNotification") && swText.includes('addEventListener("fetch"'),
+    "GET /sw.js missing push notification or offline fetch handler",
   );
 
   const robots = await fetch(`${baseUrl}/robots.txt`, {

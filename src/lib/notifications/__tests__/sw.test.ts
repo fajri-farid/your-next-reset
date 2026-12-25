@@ -11,6 +11,56 @@ interface FakeClient {
   focus: ReturnType<typeof vi.fn>;
 }
 
+function createFakeCaches(initial: Record<string, Record<string, Response>> = {}) {
+  const buckets = new Map<string, Map<string, Response>>();
+  for (const [name, entries] of Object.entries(initial)) {
+    buckets.set(name, new Map(Object.entries(entries)));
+  }
+
+  const getBucket = (name: string) => {
+    let bucket = buckets.get(name);
+    if (!bucket) {
+      bucket = new Map<string, Response>();
+      buckets.set(name, bucket);
+    }
+    return bucket;
+  };
+
+  return {
+    buckets,
+    api: {
+      open: vi.fn(async (name: string) => {
+        const bucket = getBucket(name);
+        return {
+          match: vi.fn(async (key: string) => bucket.get(key)),
+          put: vi.fn(async (key: string, value: Response) => {
+            bucket.set(key, value);
+          }),
+          keys: vi.fn(async () => Array.from(bucket.keys())),
+          delete: vi.fn(async (key: string) => bucket.delete(key)),
+        };
+      }),
+      keys: vi.fn(async () => Array.from(buckets.keys())),
+      delete: vi.fn(async (name: string) => buckets.delete(name)),
+    },
+  };
+}
+
+function makeBasicResponse(body: string, init: { status?: number; headers?: Record<string, string> } = {}) {
+  const status = init.status ?? 200;
+  const headers = new Headers(init.headers);
+  const res = {
+    ok: status >= 200 && status < 300,
+    status,
+    type: "basic",
+    headers,
+    text: async () => body,
+    json: async () => JSON.parse(body),
+    clone: () => makeBasicResponse(body, init),
+  };
+  return res as unknown as Response;
+}
+
 function bootServiceWorker(options: {
   mirror?: unknown;
   renewal?: unknown;
@@ -18,6 +68,7 @@ function bootServiceWorker(options: {
   windows?: FakeClient[];
   fetchMock?: ReturnType<typeof vi.fn>;
   subscribeMock?: ReturnType<typeof vi.fn>;
+  initialCaches?: Record<string, Record<string, Response>>;
 } = {}) {
   const listeners = new Map<string, (event: unknown) => void>();
   const kvStore = new Map<string, unknown>();
@@ -29,8 +80,9 @@ function bootServiceWorker(options: {
   const showNotification = vi.fn(async () => undefined);
   const openWindow = vi.fn(async () => undefined);
   const windows = options.windows ?? [];
-  const fetchMock = options.fetchMock ?? vi.fn(async () => new Response("{}", { status: 200 }));
+  const fetchMock = options.fetchMock ?? vi.fn(async () => makeBasicResponse("{}"));
   const subscribeMock = options.subscribeMock ?? vi.fn();
+  const fakeCaches = createFakeCaches(options.initialCaches);
 
   const indexedDB = {
     open: vi.fn(() => {
@@ -89,6 +141,7 @@ function bootServiceWorker(options: {
   vm.runInNewContext(SW_SOURCE, {
     self: selfObj,
     indexedDB,
+    caches: fakeCaches.api,
     fetch: fetchMock,
     atob,
     Uint8Array,
@@ -97,6 +150,7 @@ function bootServiceWorker(options: {
     Object,
     Array,
     String,
+    Set,
   });
 
   const dispatch = async (type: string, event: Record<string, unknown> = {}) => {
@@ -110,8 +164,34 @@ function bootServiceWorker(options: {
     await Promise.all(promises);
   };
 
+  const dispatchFetch = async (request: {
+    url: string;
+    method?: string;
+    mode?: string;
+    headers?: Record<string, string>;
+  }): Promise<{ handled: boolean; response?: Response }> => {
+    const handler = listeners.get("fetch");
+    expect(handler).toBeTypeOf("function");
+    let responsePromise: Promise<Response> | null = null;
+    const reqHeaders = new Headers(request.headers);
+    handler!({
+      request: {
+        url: request.url,
+        method: request.method ?? "GET",
+        mode: request.mode ?? "cors",
+        headers: reqHeaders,
+      },
+      respondWith: (p: Promise<Response>) => {
+        responsePromise = p;
+      },
+    });
+    if (!responsePromise) return { handled: false };
+    return { handled: true, response: await responsePromise };
+  };
+
   return {
     dispatch,
+    dispatchFetch,
     skipWaiting,
     claim,
     showNotification,
@@ -119,6 +199,7 @@ function bootServiceWorker(options: {
     fetchMock,
     subscribeMock,
     kvStore,
+    cacheBuckets: fakeCaches.buckets,
   };
 }
 
@@ -287,5 +368,101 @@ describe("public/sw.js", () => {
     const empty = bootServiceWorker({ windows: [] });
     await empty.dispatch("notificationclick", { notification: { close: vi.fn() } });
     expect(empty.openWindow).toHaveBeenCalledWith("/");
+  });
+
+  it("precaches app shell documents + hashed static assets on install and cleans legacy caches on activate", async () => {
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input === "/") {
+        return makeBasicResponse(
+          '<html><script src="/_next/static/chunks/app-123.js?dpl=dpl_1"></script><script>self.__next_f.push([1,"\\"/_next/static/css/main.css\\""])</script></html>',
+        );
+      }
+      if (input === "/pocket") {
+        return makeBasicResponse(
+          '<html><script src="/_next/static/chunks/pocket-456.js"></script></html>',
+        );
+      }
+      return makeBasicResponse(`asset:${input}`);
+    });
+
+    const sw = bootServiceWorker({
+      fetchMock,
+      initialCaches: {
+        "nextreset-shell-v0": { "/": makeBasicResponse("old") },
+        "third-party-cache": { "/x": makeBasicResponse("keep") },
+      },
+    });
+
+    await sw.dispatch("install");
+    expect(sw.cacheBuckets.get("nextreset-shell-v1")?.has("/")).toBe(true);
+    expect(sw.cacheBuckets.get("nextreset-shell-v1")?.has("/pocket")).toBe(true);
+    expect(sw.cacheBuckets.get("nextreset-shell-v1")?.has("/manifest.webmanifest")).toBe(true);
+    expect(sw.cacheBuckets.get("nextreset-assets-v1")?.has("/_next/static/chunks/app-123.js")).toBe(true);
+    expect(sw.cacheBuckets.get("nextreset-assets-v1")?.has("/_next/static/css/main.css")).toBe(true);
+    expect(sw.cacheBuckets.get("nextreset-assets-v1")?.has("/_next/static/chunks/pocket-456.js")).toBe(true);
+    expect(sw.cacheBuckets.get("nextreset-assets-v1")?.has("/icons/nextreset-192.png")).toBe(true);
+
+    await sw.dispatch("activate");
+    expect(sw.cacheBuckets.has("nextreset-shell-v0")).toBe(false);
+    expect(sw.cacheBuckets.has("third-party-cache")).toBe(true);
+  });
+
+  it("uses network-first for app navigations with offline fallback, cache-first for static assets, and bypasses API/RSC/cross-origin", async () => {
+    const fetchMock = vi.fn(async (req: { url: string } | string) => {
+      const targetUrl = typeof req === "string" ? req : req.url;
+      if (targetUrl.includes("/pocket")) {
+        throw new Error("offline");
+      }
+      return makeBasicResponse(`fresh:${targetUrl}`);
+    });
+
+    const sw = bootServiceWorker({
+      fetchMock,
+      initialCaches: {
+        "nextreset-shell-v1": {
+          "/": makeBasicResponse("cached-home"),
+          "/pocket": makeBasicResponse("cached-pocket"),
+        },
+        "nextreset-assets-v1": {
+          "/_next/static/chunks/cached.js": makeBasicResponse("cached-js"),
+        },
+      },
+    });
+
+    // Online navigation returns fresh network HTML and updates cache.
+    const onlineHome = await sw.dispatchFetch({
+      url: "https://nextreset.test/?demo=1",
+      mode: "navigate",
+    });
+    expect(onlineHome.handled).toBe(true);
+    expect(await onlineHome.response?.text()).toBe("fresh:https://nextreset.test/?demo=1");
+    expect(await sw.cacheBuckets.get("nextreset-shell-v1")?.get("/")?.text()).toBe(
+      "fresh:https://nextreset.test/?demo=1",
+    );
+
+    // Offline navigation (including `?demo=1`) falls back to the cached `/pocket` document.
+    const offlinePocket = await sw.dispatchFetch({
+      url: "https://nextreset.test/pocket?demo=1",
+      mode: "navigate",
+    });
+    expect(offlinePocket.handled).toBe(true);
+    expect(await offlinePocket.response?.text()).toBe("cached-pocket");
+
+    // Static hashed asset serves from cache without hitting the network.
+    const callsBeforeAsset = fetchMock.mock.calls.length;
+    const cachedAsset = await sw.dispatchFetch({
+      url: "https://nextreset.test/_next/static/chunks/cached.js",
+    });
+    expect(cachedAsset.handled).toBe(true);
+    expect(await cachedAsset.response?.text()).toBe("cached-js");
+    expect(fetchMock.mock.calls.length).toBe(callsBeforeAsset);
+
+    // API routes, Next.js RSC fetches, `/sw.js`, POST requests, and cross-origin URLs are never intercepted.
+    expect((await sw.dispatchFetch({ url: "https://nextreset.test/api/push/subscribe" })).handled).toBe(false);
+    expect((await sw.dispatchFetch({ url: "https://nextreset.test/sw.js" })).handled).toBe(false);
+    expect((await sw.dispatchFetch({ url: "https://nextreset.test/pocket?_rsc=abc" })).handled).toBe(false);
+    expect((await sw.dispatchFetch({ url: "https://nextreset.test/pocket", headers: { rsc: "1" } })).handled).toBe(false);
+    expect((await sw.dispatchFetch({ url: "https://nextreset.test/", method: "POST", mode: "navigate" })).handled).toBe(false);
+    expect((await sw.dispatchFetch({ url: "https://firestore.googleapis.com/v1/projects/demo" })).handled).toBe(false);
   });
 });
