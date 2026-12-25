@@ -140,6 +140,35 @@ export interface UserPreferences {
   autoSyncWeeklyOnShortStart: boolean;
 }
 
+export type SayHiPlanRowKind =
+  | "say-hi"
+  | "say-hi-now"
+  | "active"
+  | "fixed"
+  | "blocked";
+
+/** Serialized row inside a saved Say Hi plan stored in `AppStateV1` for Sync & Backup. */
+export interface SavedSayHiPlanRowRecord {
+  account: Pick<AccountConfig, "id" | "label" | "provider">;
+  kind: SayHiPlanRowKind;
+  pingAt: string | null;
+  resetAt: string | null;
+  unlockAt: string | null;
+  targetResetAt: string;
+  block?: "weekly" | "short" | "both";
+  adjustment?: "timing" | "rounding" | "scheduled";
+  staggerMissed?: boolean;
+  quotaPct?: number;
+}
+
+/** Serialized Say Hi plan snapshot synchronized across devices via `AppStateV1`. */
+export interface SavedSayHiPlanRecord {
+  id: string;
+  workAt: string;
+  savedAt: string;
+  rows: SavedSayHiPlanRowRecord[];
+}
+
 export interface AppStateV1 {
   schemaVersion: 1;
   accounts: AccountConfig[];
@@ -147,6 +176,8 @@ export interface AppStateV1 {
   preferences: UserPreferences;
   /** Optional provider-wide or workspace-wide scheduled global reset events. */
   globalResets?: GlobalResetEvent[];
+  /** Optional upcoming Say Hi planner schedules synced across devices and backups. */
+  sayHiPlans?: SavedSayHiPlanRecord[];
   updatedAt: string;
 }
 

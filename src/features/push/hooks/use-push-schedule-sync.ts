@@ -89,6 +89,7 @@ export function usePushScheduleSync(input: {
       const notices = buildPushSchedule({
         accounts: state.accounts,
         globalResets: state.globalResets,
+        sayHiPlans: state.sayHiPlans,
         now: new Date(),
       });
       // Use the shared checkpoint for synced snapshots, even on a slow device clock.

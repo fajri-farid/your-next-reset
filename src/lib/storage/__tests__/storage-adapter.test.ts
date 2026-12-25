@@ -252,4 +252,64 @@ describe("StorageAdapter & validator", () => {
     expect(result.state.accounts[1].state.short.quota).toBeUndefined();
     expect(result.state.accounts[1].state.weekly.quota).toBeUndefined();
   });
+
+  it("sanitizes synced sayHiPlans and prunes expired or malformed entries", () => {
+    const now = new Date("2026-12-25T10:00:00.000Z");
+    const raw = JSON.stringify({
+      schemaVersion: 1,
+      selectedAccountId: null,
+      preferences: {
+        locale: "en",
+        sleepTime: "23:00",
+        wakeTime: "06:00",
+        sessionBufferMinutes: 0,
+        autoSyncWeeklyOnShortStart: true,
+      },
+      accounts: [],
+      sayHiPlans: [
+        {
+          id: "plan-valid-1",
+          workAt: "2026-12-25T18:00:00.000Z",
+          savedAt: "2026-12-25T09:30:00.000Z",
+          rows: [
+            {
+              account: { id: "a1", label: "  Claude\u0007 Work  ", provider: "claude" },
+              kind: "say-hi",
+              pingAt: "2026-12-25T14:00:00.000Z",
+              resetAt: "2026-12-25T19:00:00.000Z",
+              unlockAt: null,
+              targetResetAt: "2026-12-25T19:00:00.000Z",
+            },
+          ],
+        },
+        {
+          id: "plan-expired",
+          workAt: "2026-12-25T09:00:00.000Z",
+          savedAt: "2026-12-25T08:00:00.000Z",
+          rows: [
+            {
+              account: { id: "a1", label: "Claude", provider: "claude" },
+              kind: "say-hi",
+              pingAt: "2026-12-25T05:00:00.000Z",
+              resetAt: "2026-12-25T10:00:00.000Z",
+              unlockAt: null,
+              targetResetAt: "2026-12-25T10:00:00.000Z",
+            },
+          ],
+        },
+        {
+          id: "bad id!",
+          workAt: "2026-12-25T18:00:00.000Z",
+          savedAt: "2026-12-25T09:30:00.000Z",
+          rows: [],
+        },
+      ],
+    });
+
+    const result = validateAndNormalizeState(raw, now);
+    expect(result.recoveredFromCorruption).toBe(false);
+    expect(result.state.sayHiPlans).toHaveLength(1);
+    expect(result.state.sayHiPlans?.[0].id).toBe("plan-valid-1");
+    expect(result.state.sayHiPlans?.[0].rows[0].account.label).toBe("Claude Work");
+  });
 });

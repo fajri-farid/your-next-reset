@@ -16,6 +16,8 @@ interface SayHiPlanEditorProps {
   locale: Locale;
   onCancel: () => void;
   onSave: (workAt: Date, rows: SayHiPlanRow[]) => void;
+  onStartAccount?: (account: AccountConfig) => void;
+  onDownloadedIcs?: () => void;
 }
 
 function toggleId(ids: ReadonlySet<string>, id: string): Set<string> {
@@ -49,7 +51,16 @@ function distinguishAccounts(accounts: AccountConfig[]): AccountConfig[] {
 }
 
 /** Keeps an unsaved draft separate from the list and builds its preview from the live clock. */
-export function SayHiPlanEditor({ accounts, globalResets, now, locale, onCancel, onSave }: SayHiPlanEditorProps) {
+export function SayHiPlanEditor({
+  accounts,
+  globalResets,
+  now,
+  locale,
+  onCancel,
+  onSave,
+  onStartAccount,
+  onDownloadedIcs,
+}: SayHiPlanEditorProps) {
   const copy = getDictionary(locale).sayHiPlanner;
   const startInput = useRef<HTMLInputElement>(null);
   const [dateInput, setDateInput] = useState(() => suggestedWorkTime(now));
@@ -140,7 +151,18 @@ export function SayHiPlanEditor({ accounts, globalResets, now, locale, onCancel,
           />
         </div>
         {message ? <p role="status" className="self-start rounded-xl border border-border p-3 text-sm text-ink-muted">{message}</p>
-          : workAt && <SayHiPlanResults rows={rows} now={now} workAt={workAt} locale={locale} />}
+          : workAt && (
+            <SayHiPlanResults
+              rows={rows}
+              now={now}
+              workAt={workAt}
+              locale={locale}
+              accounts={accounts}
+              globalResets={globalResets}
+              onStartAccount={onStartAccount}
+              onDownloadedIcs={onDownloadedIcs}
+            />
+          )}
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         <p className="mr-auto text-xs text-ink-muted">{copy.planExpires}</p>

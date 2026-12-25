@@ -181,6 +181,9 @@ export function PocketPageView() {
           setQuickModalOpen(true);
         }}
         onUpdateQuota={actions.handleUpdateQuota}
+        onDownloadedIcs={() =>
+          pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
+        }
       />
 
       <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/65 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] text-xs text-ink-muted">

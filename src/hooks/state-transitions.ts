@@ -28,3 +28,9 @@ export {
   startShortWindowState,
   type StartWindowResult,
 } from "./window-transitions";
+export {
+  deleteSayHiPlanState,
+  mergeLegacySayHiPlansState,
+  pruneExpiredSayHiPlansState,
+  saveSayHiPlanState,
+} from "./say-hi-plan-transitions";

@@ -31,6 +31,7 @@ const FALLBACK = {
     bonusScheduled: "{name}: bonus reset is ready",
     globalSoon: "Global reset for {name} in 5 min",
     globalReady: "Global reset for {name} is live",
+    sayHiPing: "Time to Say Hi to {name}",
     allAccounts: "all accounts",
     multiTitle: "{count} reset updates",
     tapToOpen: "Tap to open YourNextReset.",
@@ -49,6 +50,7 @@ const KIND_TO_STRING = {
   "bonus-scheduled": "bonusScheduled",
   "global-soon": "globalSoon",
   "global-ready": "globalReady",
+  "say-hi-ping": "sayHiPing",
 };
 
 self.addEventListener("install", () => {

@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.8.1";
+export const CURRENT_VERSION = "0.9.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,38 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "0.9.0",
+    date: "2026-12-26",
+    isLatest: true,
+    en: {
+      summary:
+        "Sync saved Say Hi Planner schedules across devices, get alerted when it’s time to Say Hi, and start sessions in one tap from the main view or Pocket.",
+      added: [
+        "When Alerts are on, your phone and desktop notify you right at each planned Say Hi time (including while the app is closed via Web Push, while keeping account names on your device). Alerts cancel automatically if you already started the account.",
+        "Each Say Hi row now includes a one-click Open & Say Hi / Start Say Hi button, a Started badge once running, and a Set reminder menu for Google Calendar or .ics downloads.",
+        "Active Say Hi schedules appear as a compact, collapsible single-row strip at the top of Pocket with a one-tap Say Hi button when due.",
+      ],
+      improved: [
+        "Saved Say Hi plans now sync encrypted through Live Sync, travel with Export/Import backups, automatically migrate existing plans without data loss, and keep numbered labels (such as Claude (1) and Claude (2)) when multiple accounts share a name.",
+      ],
+    },
+    id: {
+      summary:
+        "Sinkronkan rencana Planner Say Hi lintas perangkat, dapatkan pengingat otomatis pas jam Say Hi, dan mulai sesi langsung sekali ketuk dari halaman utama maupun Pocket.",
+      added: [
+        "Saat Notifikasi aktif, HP dan laptop otomatis mengingatkan tepat di jam Say Hi (termasuk saat aplikasi ditutup lewat Web Push, sementara nama akun tetap di perangkat). Jika akun sudah lebih dulu dimulai sebelum waktunya, pengingat otomatis dibatalkan.",
+        "Setiap baris Say Hi kini menyediakan tombol Buka & Say Hi / Mulai Say Hi, penanda Sudah dimulai begitu sesi berjalan, serta menu Pasang pengingat ke Google Calendar atau unduh .ics.",
+        "Rencana Say Hi aktif tampil sebagai 1 baris tipis terlipat di bagian atas Pocket dengan tombol 1-ketuk Say Hi saat waktunya tiba, lalu bisa diketuk untuk melihat daftar lengkapnya.",
+      ],
+      improved: [
+        "Rencana Say Hi kini otomatis ikut tersinkron lewat Live Sync, ikut tersimpan saat Ekspor/Impor cadangan, memindahkan rencana lama yang masih aktif tanpa kehilangan data, serta menjaga penomoran akun bernama sama (seperti Claude (1) dan Claude (2)).",
+      ],
+    },
+  },
+  {
     version: "0.8.1",
     date: "2026-12-25",
-    isLatest: true,
+    isLatest: false,
     en: {
       summary:
         "Keep browser tab titles and alerts aligned with your nearest reset, and make Say Hi Planner lighter while the page stays open.",

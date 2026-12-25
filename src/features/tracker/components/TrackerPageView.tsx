@@ -50,6 +50,9 @@ export function TrackerPageView() {
     addAccountBonusReset,
     markBonusResetUsed,
     deleteAccountBonusReset,
+    saveSayHiPlan,
+    deleteSayHiPlan,
+    pruneExpiredSayHiPlans,
   } = useNextResetState();
 
   const { pushToast } = useToast();
@@ -235,8 +238,16 @@ export function TrackerPageView() {
             <SayHiPlanner
               accounts={state.accounts}
               globalResets={state.globalResets}
+              savedPlans={state.sayHiPlans}
               fallbackNow={state.updatedAt}
               locale={locale}
+              onSavePlan={saveSayHiPlan}
+              onDeletePlan={deleteSayHiPlan}
+              onPruneExpiredPlans={pruneExpiredSayHiPlans}
+              onStartAccount={actions.handleOpenAndStart}
+              onDownloadedIcs={() =>
+                pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
+              }
             />
           </>
         ) : (
@@ -244,8 +255,16 @@ export function TrackerPageView() {
             <SayHiPlanner
               accounts={state.accounts}
               globalResets={state.globalResets}
+              savedPlans={state.sayHiPlans}
               fallbackNow={state.updatedAt}
               locale={locale}
+              onSavePlan={saveSayHiPlan}
+              onDeletePlan={deleteSayHiPlan}
+              onPruneExpiredPlans={pruneExpiredSayHiPlans}
+              onStartAccount={actions.handleOpenAndStart}
+              onDownloadedIcs={() =>
+                pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
+              }
             />
             <TrackerLiveBoard
               state={state}

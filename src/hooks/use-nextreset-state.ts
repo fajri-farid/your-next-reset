@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type {
   AccountConfig,
   AccountWorkMode,
@@ -9,6 +9,10 @@ import type {
   UserPreferences,
 } from "@/features/accounts/types";
 import type { ParsedSmartQuotaPaste } from "@/features/tracker/engine/quota-paste";
+import {
+  LocalSayHiPlanAdapter,
+  type SavedSayHiPlan,
+} from "@/lib/storage/say-hi-plan-adapter";
 import { useTrackerStorage } from "./use-tracker-storage";
 import {
   addAccountBonusResetState,
@@ -20,10 +24,14 @@ import {
   deleteAccountBonusResetState,
   deleteAccountState,
   deleteGlobalResetState,
+  deleteSayHiPlanState,
   markBonusResetUsedState,
   markFreshState,
   markHitLimitState,
+  mergeLegacySayHiPlansState,
+  pruneExpiredSayHiPlansState,
   quickAddPresetState,
+  saveSayHiPlanState,
   startShortWindowState,
   updateAccountState,
   updateAccountStrategyState,
@@ -52,9 +60,30 @@ export function useNextResetState() {
   const { state, stateRef, hydrated, replaceState, reloadFromStorage, storageIssue, resolveStorage } =
     useTrackerStorage();
 
-  const persistNext = useCallback((nextBase: AppStateV1) => {
-    replaceState({ ...nextBase, updatedAt: new Date().toISOString() });
+  const persistNext = useCallback((nextBase: AppStateV1): boolean => {
+    return replaceState({ ...nextBase, updatedAt: new Date().toISOString() });
   }, [replaceState]);
+
+  const migratedLegacyPlansRef = useRef(false);
+  useEffect(() => {
+    if (!hydrated || storageIssue || migratedLegacyPlansRef.current) return;
+    migratedLegacyPlansRef.current = true;
+    // One-time upgrade: move legacy per-key Say Hi plans into AppStateV1 so they join Live Sync & Backup.
+    const legacyAdapter = new LocalSayHiPlanAdapter();
+    const legacyPlans = legacyAdapter.pruneExpired(new Date());
+    if (!legacyPlans || legacyPlans.length === 0) return;
+    const { next, migratedIds } = mergeLegacySayHiPlansState(
+      stateRef.current,
+      legacyPlans,
+      new Date(),
+    );
+    if (migratedIds.length === 0) return;
+    if (persistNext(next)) {
+      for (const id of migratedIds) {
+        legacyAdapter.remove(id);
+      }
+    }
+  }, [hydrated, persistNext, stateRef, storageIssue]);
 
   const addAccount = useCallback(
     (draft: AccountDraftInput): AccountConfig => {
@@ -263,6 +292,38 @@ export function useNextResetState() {
     [persistNext, stateRef],
   );
 
+  const saveSayHiPlan = useCallback(
+    (plan: SavedSayHiPlan) => {
+      const { next, saved, limitReached } = saveSayHiPlanState(
+        stateRef.current,
+        plan,
+        new Date(),
+      );
+      if (saved) {
+        const persisted = persistNext(next);
+        return { saved: persisted ? saved : null, limitReached: false, storageError: !persisted };
+      }
+      return { saved: null, limitReached, storageError: false };
+    },
+    [persistNext, stateRef],
+  );
+
+  const deleteSayHiPlan = useCallback(
+    (planId: string) => {
+      return persistNext(deleteSayHiPlanState(stateRef.current, planId, new Date()));
+    },
+    [persistNext, stateRef],
+  );
+
+  const pruneExpiredSayHiPlans = useCallback(() => {
+    const { next, changed } = pruneExpiredSayHiPlansState(
+      stateRef.current,
+      new Date(),
+    );
+    if (!changed) return false;
+    return persistNext(next);
+  }, [persistNext, stateRef]);
+
   return {
     state,
     hydrated,
@@ -289,5 +350,8 @@ export function useNextResetState() {
     addAccountBonusReset,
     markBonusResetUsed,
     deleteAccountBonusReset,
+    saveSayHiPlan,
+    deleteSayHiPlan,
+    pruneExpiredSayHiPlans,
   };
 }

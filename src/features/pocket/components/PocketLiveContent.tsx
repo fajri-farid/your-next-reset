@@ -3,6 +3,7 @@
 import type { AccountConfig, AppStateV1, ProviderId } from "@/features/accounts/types";
 import { PocketAccountCard } from "@/features/pocket/components/PocketAccountCard";
 import { PocketHeader } from "@/features/pocket/components/PocketHeader";
+import { PocketSayHiStrip } from "@/features/pocket/components/PocketSayHiStrip";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
 import { RelaySignalStrip } from "@/features/tracker/components/RelaySignalStrip";
 import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
@@ -28,6 +29,7 @@ interface PocketLiveContentProps {
     scope: "short" | "weekly",
     remainingPct: number | null,
   ) => void;
+  onDownloadedIcs: () => void;
 }
 
 /**
@@ -48,6 +50,7 @@ export function PocketLiveContent({
   onMarkFresh,
   onOpenQuickModal,
   onUpdateQuota,
+  onDownloadedIcs,
 }: PocketLiveContentProps) {
   const dict = getDictionary(locale);
   const now = useLiveClock(1000);
@@ -114,6 +117,15 @@ export function PocketLiveContent({
           />
         ) : (
           <>
+            <PocketSayHiStrip
+              sayHiPlans={state.sayHiPlans}
+              accounts={state.accounts}
+              globalResets={state.globalResets}
+              now={effectiveNow}
+              locale={locale}
+              onStartAccount={onOpenAndStart}
+              onDownloadedIcs={onDownloadedIcs}
+            />
             <RelaySignalStrip
               signal={pocketRelaySignal}
               locale={locale}

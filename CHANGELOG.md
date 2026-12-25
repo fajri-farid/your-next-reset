@@ -4,6 +4,22 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-26
+
+Sinkronkan rencana **Planner Say Hi** lintas perangkat, dapatkan pengingat otomatis pas jam Say Hi, dan mulai sesi langsung sekali ketuk dari halaman utama maupun **Pocket**.
+
+### Ditambahkan
+
+- **Notifikasi pengingat jam Say Hi**: Saat **Notifikasi** aktif, HP dan laptop otomatis mengingatkan tepat di jam _Say Hi_ (termasuk saat aplikasi ditutup lewat Web Push, sementara nama akun tetap di perangkat). Jika akun sudah lebih dulu dimulai sebelum waktunya, pengingat otomatis dibatalkan.
+- **Tombol 1-klik & pengingat Kalender di hasil rencana**: Setiap baris _Say Hi_ kini menyediakan tombol **Buka & Say Hi** / **Mulai Say Hi**, penanda **Sudah dimulai** begitu sesi berjalan, serta menu **Pasang pengingat** ke **Google Calendar** atau unduh **`.ics`**.
+- **Strip ringkas Rencana Say Hi di Pocket**: Rencana _Say Hi_ aktif tampil sebagai 1 baris tipis terlipat di bagian atas **Pocket** dengan tombol 1-ketuk **Say Hi** saat waktunya tiba, lalu bisa diketuk untuk melihat daftar lengkapnya.
+
+### Ditingkatkan
+
+- **Sinkron lewat Live Sync, cadangan JSON, & penomoran akun ganda**: Rencana _Say Hi_ kini otomatis ikut tersinkron lewat **Live Sync**, ikut tersimpan saat **Ekspor/Impor** cadangan, memindahkan rencana lama yang masih aktif tanpa kehilangan data, serta menjaga penomoran akun bernama sama (seperti `Claude (1)` dan `Claude (2)`).
+
+[Bandingkan v0.8.1 dan v0.9.0](https://github.com/fajri-farid/your-next-reset/compare/v0.8.1...v0.9.0)
+
 ## [0.8.1] - 2026-12-25
 
 Jaga judul tab browser dan notifikasi tetap kompak dengan jadwal reset terdekat, serta buat **Planner Say Hi** lebih ringan saat halaman dibuka lama.

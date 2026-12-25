@@ -16,9 +16,17 @@ import type {
   QuotaRemainingSnapshot,
   ResetImpactScope,
   RoundingMode,
+  SavedSayHiPlanRecord,
+  SavedSayHiPlanRowRecord,
+  SayHiPlanRowKind,
   UserPreferences,
   WindowTriggerMode,
 } from "@/features/accounts/types";
+import {
+  MAX_SAVED_SAY_HI_PLANS,
+  MAX_SAY_HI_PLAN_ROWS,
+  pruneExpiredSayHiPlanRecords,
+} from "@/features/planner/engine/saved-plans";
 import {
   MAX_ACCOUNT_BONUS_RESETS,
   MAX_GLOBAL_RESETS,
@@ -58,6 +66,24 @@ const VALID_GLOBAL_TARGETS = new Set<GlobalResetTarget>([
 ]);
 const VALID_BONUS_KINDS = new Set<BonusResetKind>(["banked", "voucher"]);
 const VALID_BONUS_MODES = new Set<BonusResetMode>(["scheduled", "on-demand"]);
+const VALID_SAY_HI_KINDS = new Set<SayHiPlanRowKind>([
+  "say-hi",
+  "say-hi-now",
+  "active",
+  "fixed",
+  "blocked",
+]);
+const VALID_SAY_HI_BLOCKS = new Set<"short" | "weekly" | "both">([
+  "short",
+  "weekly",
+  "both",
+]);
+const VALID_SAY_HI_ADJUSTMENTS = new Set<"timing" | "rounding" | "scheduled">([
+  "timing",
+  "rounding",
+  "scheduled",
+]);
+const SAFE_PLAN_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Strips control characters and caps length for user-authored short labels. */
 function sanitizeShortLabel(raw: unknown, maxLen: number): string | null {
@@ -163,6 +189,97 @@ function sanitizeGlobalResets(
     0,
     MAX_GLOBAL_RESETS,
   );
+}
+
+function sanitizeSayHiPlanRow(raw: unknown): SavedSayHiPlanRowRecord | null {
+  if (!isRecord(raw) || !isRecord(raw.account)) return null;
+  const rawId = typeof raw.account.id === "string" ? raw.account.id.trim() : "";
+  const label = sanitizeShortLabel(raw.account.label, 40);
+  const provider =
+    typeof raw.account.provider === "string" &&
+    VALID_PROVIDERS.has(raw.account.provider as ProviderId)
+      ? (raw.account.provider as ProviderId)
+      : null;
+  const kind =
+    typeof raw.kind === "string" &&
+    VALID_SAY_HI_KINDS.has(raw.kind as SayHiPlanRowKind)
+      ? (raw.kind as SayHiPlanRowKind)
+      : null;
+  const targetResetAt = sanitizeIso(raw.targetResetAt);
+  if (!rawId || !label || !provider || !kind || !targetResetAt) return null;
+
+  const pingAt = raw.pingAt === null || raw.pingAt === undefined ? null : sanitizeIso(raw.pingAt);
+  const resetAt = raw.resetAt === null || raw.resetAt === undefined ? null : sanitizeIso(raw.resetAt);
+  const unlockAt = raw.unlockAt === null || raw.unlockAt === undefined ? null : sanitizeIso(raw.unlockAt);
+  if ((raw.pingAt != null && !pingAt) || (raw.resetAt != null && !resetAt) || (raw.unlockAt != null && !unlockAt)) {
+    return null;
+  }
+  if ((kind === "say-hi" || kind === "say-hi-now") && (!pingAt || !resetAt)) {
+    return null;
+  }
+
+  const block =
+    typeof raw.block === "string" &&
+    VALID_SAY_HI_BLOCKS.has(raw.block as "short" | "weekly" | "both")
+      ? (raw.block as "short" | "weekly" | "both")
+      : undefined;
+  const adjustment =
+    typeof raw.adjustment === "string" &&
+    VALID_SAY_HI_ADJUSTMENTS.has(raw.adjustment as "timing" | "rounding" | "scheduled")
+      ? (raw.adjustment as "timing" | "rounding" | "scheduled")
+      : undefined;
+  const quotaPct =
+    typeof raw.quotaPct === "number" &&
+    Number.isFinite(raw.quotaPct) &&
+    raw.quotaPct >= 0 &&
+    raw.quotaPct <= 100
+      ? clampRemainingPct(raw.quotaPct)
+      : undefined;
+
+  return {
+    account: { id: rawId.slice(0, 64), label, provider },
+    kind,
+    pingAt,
+    resetAt,
+    unlockAt,
+    targetResetAt,
+    ...(block ? { block } : {}),
+    ...(adjustment ? { adjustment } : {}),
+    ...(raw.staggerMissed === true ? { staggerMissed: true } : {}),
+    ...(quotaPct !== undefined ? { quotaPct } : {}),
+  };
+}
+
+function sanitizeSayHiPlans(
+  raw: unknown,
+  fallbackNow: Date,
+): SavedSayHiPlanRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const valid: SavedSayHiPlanRecord[] = [];
+  for (const item of raw.slice(0, MAX_SAVED_SAY_HI_PLANS * 2)) {
+    if (!isRecord(item)) continue;
+    if (typeof item.id !== "string" || !SAFE_PLAN_ID.test(item.id.trim())) continue;
+    const id = item.id.trim();
+    if (seen.has(id)) continue;
+    const workAt = sanitizeIso(item.workAt);
+    const savedAt = sanitizeIso(item.savedAt);
+    if (!workAt || !savedAt || !Array.isArray(item.rows) || item.rows.length === 0) {
+      continue;
+    }
+    const rows: SavedSayHiPlanRowRecord[] = [];
+    for (const rawRow of item.rows.slice(0, MAX_SAY_HI_PLAN_ROWS)) {
+      const cleanRow = sanitizeSayHiPlanRow(rawRow);
+      if (cleanRow) rows.push(cleanRow);
+    }
+    if (rows.length === 0) continue;
+
+    seen.add(id);
+    valid.push({ id, workAt, savedAt, rows });
+  }
+  return pruneExpiredSayHiPlanRecords(valid, fallbackNow)
+    .sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))
+    .slice(0, MAX_SAVED_SAY_HI_PLANS);
 }
 
 export function createDefaultAppState(now: Date = new Date()): AppStateV1 {
@@ -398,6 +515,7 @@ export function validateAndNormalizeState(
       : accounts[0]?.id ?? null;
 
   const globalResets = sanitizeGlobalResets(parsed.globalResets, now);
+  const sayHiPlans = sanitizeSayHiPlans(parsed.sayHiPlans, now);
 
   return {
     state: {
@@ -406,6 +524,7 @@ export function validateAndNormalizeState(
       selectedAccountId,
       preferences: sanitizePreferences(parsed.preferences),
       ...(globalResets.length > 0 ? { globalResets } : {}),
+      ...(sayHiPlans.length > 0 ? { sayHiPlans } : {}),
       updatedAt: sanitizeIso(parsed.updatedAt) ?? now.toISOString(),
     },
     recoveredFromCorruption: false,

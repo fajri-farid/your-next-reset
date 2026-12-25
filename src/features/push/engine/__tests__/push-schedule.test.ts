@@ -198,6 +198,58 @@ describe("buildPushSchedule", () => {
     expect(second).toEqual(first);
     expect(fingerprintPushSchedule(first)).toBe(fingerprintPushSchedule(second));
   });
+
+  it("schedules say-hi-ping reminders and skips already-satisfied or deleted accounts", () => {
+    const readyAcc = createAccountFromPreset("claude", { id: "a-ready", now: NOW });
+    const satisfiedAcc = activeAccount("a-done", 10 * HOUR);
+    const plan = {
+      id: "plan1",
+      workAt: new Date(NOW.getTime() + 8 * HOUR).toISOString(),
+      savedAt: NOW.toISOString(),
+      rows: [
+        {
+          account: { id: readyAcc.id, label: readyAcc.label, provider: "claude" as const },
+          kind: "say-hi" as const,
+          pingAt: new Date(NOW.getTime() + 3 * HOUR).toISOString(),
+          resetAt: new Date(NOW.getTime() + 8 * HOUR).toISOString(),
+          unlockAt: null,
+          targetResetAt: new Date(NOW.getTime() + 8 * HOUR).toISOString(),
+        },
+        {
+          account: { id: satisfiedAcc.id, label: satisfiedAcc.label, provider: "claude" as const },
+          kind: "say-hi" as const,
+          pingAt: new Date(NOW.getTime() + 4 * HOUR).toISOString(),
+          resetAt: new Date(NOW.getTime() + 9 * HOUR).toISOString(),
+          unlockAt: null,
+          targetResetAt: new Date(NOW.getTime() + 9 * HOUR).toISOString(),
+        },
+        {
+          account: { id: "deleted-acc", label: "Deleted", provider: "chatgpt" as const },
+          kind: "say-hi" as const,
+          pingAt: new Date(NOW.getTime() + 2 * HOUR).toISOString(),
+          resetAt: new Date(NOW.getTime() + 7 * HOUR).toISOString(),
+          unlockAt: null,
+          targetResetAt: new Date(NOW.getTime() + 7 * HOUR).toISOString(),
+        },
+      ],
+    };
+
+    const notices = buildPushSchedule({
+      accounts: [readyAcc, satisfiedAcc],
+      sayHiPlans: [plan],
+      now: NOW,
+    });
+
+    const sayHiNotices = notices.flatMap((n) => n.items.filter((i) => i.kind === "say-hi-ping"));
+    expect(sayHiNotices).toEqual([
+      {
+        kind: "say-hi-ping",
+        refId: "plan1",
+        accountId: "a-ready",
+        providerId: "claude",
+      },
+    ]);
+  });
 });
 
 describe("groupPushItemsByMinute", () => {

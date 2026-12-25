@@ -1,4 +1,10 @@
-import type { AccountConfig, GlobalResetEvent, ProviderId } from "@/features/accounts/types";
+import type {
+  AccountConfig,
+  GlobalResetEvent,
+  ProviderId,
+  SavedSayHiPlanRecord,
+} from "@/features/accounts/types";
+import { collectPlannedSayHiActions } from "@/features/planner/engine/saved-plans";
 import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
 import {
   getActiveAccountBonusResets,
@@ -28,6 +34,7 @@ export const PUSH_EVENT_KINDS = [
   "global-soon",
   "global-ready",
   "bonus-scheduled",
+  "say-hi-ping",
 ] as const;
 
 export type PushEventKind = (typeof PUSH_EVENT_KINDS)[number];
@@ -138,6 +145,33 @@ function collectGlobalItems(
   return out;
 }
 
+function collectSayHiItems(
+  sayHiPlans: readonly SavedSayHiPlanRecord[] | undefined,
+  accounts: readonly AccountConfig[],
+  globalResets: readonly GlobalResetEvent[] | undefined,
+  now: Date,
+): TimedItem[] {
+  const actions = collectPlannedSayHiActions({
+    sayHiPlans,
+    accounts,
+    globalResets,
+    now,
+  });
+  const out: TimedItem[] = [];
+  for (const action of actions) {
+    // Skip deleted accounts and accounts that already cover the planned work start.
+    if (!action.liveAccount || action.isSatisfied) continue;
+    out.push({
+      kind: "say-hi-ping",
+      refId: action.planId,
+      accountId: action.accountId,
+      providerId: action.provider,
+      fireAtMs: action.pingAt.getTime(),
+    });
+  }
+  return out;
+}
+
 /**
  * Merges items firing within the same wall-clock minute into one notice so several
  * accounts resetting together produce a single notification (and a single delivery).
@@ -180,6 +214,7 @@ export function groupPushItemsByMinute(items: readonly TimedItem[]): PushNotice[
 export function buildPushSchedule(input: {
   accounts: readonly AccountConfig[];
   globalResets?: readonly GlobalResetEvent[];
+  sayHiPlans?: readonly SavedSayHiPlanRecord[];
   now: Date;
   horizonMs?: number;
 }): PushNotice[] {
@@ -191,6 +226,7 @@ export function buildPushSchedule(input: {
       collectAccountItems(account, input.globalResets, input.now),
     ),
     ...collectGlobalItems(input.globalResets, input.now),
+    ...collectSayHiItems(input.sayHiPlans, input.accounts, input.globalResets, input.now),
   ].filter(
     (item) =>
       item.fireAtMs > nowMs &&
