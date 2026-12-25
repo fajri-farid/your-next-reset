@@ -4,6 +4,21 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-26
+
+Coba alur lengkap **YourNextReset** dalam 1 klik lewat mode simulasi aman tanpa menyentuh data perangkatmu, serta langsung bedakan nama saat menambah akun kedua dari platform yang sama.
+
+### Ditambahkan
+
+- **Mode simulasi interaktif 1-klik (`Lihat contoh simulasi`)**: Pengunjung baru di halaman utama maupun **Pocket** kini bisa langsung mengklik **Lihat contoh simulasi** (atau membuka tautan `/?demo=1` dan `/pocket?demo=1`) untuk menjajal 3 contoh akun realistis, jadwal reset seharian, **Global Reset**, voucher bonus, dan **Planner Say Hi**.
+- **Banner sandbox & kontrol cepat tanpa menyimpan data**: Selama mode simulasi aktif, semua klik berjalan penuh di memori tanpa mengubah data lokal, **Live Sync**, maupun **Notifikasi**, dilengkapi tombol **Ulang contoh** dan **Mulai atur akunku** / **Kembali ke akunku** untuk keluar kapan saja.
+
+### Ditingkatkan
+
+- **Penamaan otomatis akun kedua pada platform yang sama**: Saat menambah akun berikutnya di platform yang sama lewat **Tambah Akun** atau tombol tambah cepat, nama bawaannya kini otomatis bernomor urut (seperti `Claude 2`, `ChatGPT 2`, `Antigravity 2`) agar langsung jelas di kartu utama, **Pocket**, judul tab, dan notifikasi — dan tetap bebas diganti kapan saja.
+
+[Bandingkan v0.9.0 dan v0.10.0](https://github.com/fajri-farid/your-next-reset/compare/v0.9.0...v0.10.0)
+
 ## [0.9.0] - 2026-12-26
 
 Sinkronkan rencana **Planner Say Hi** lintas perangkat, dapatkan pengingat otomatis pas jam Say Hi, dan mulai sesi langsung sekali ketuk dari halaman utama maupun **Pocket**.

@@ -96,6 +96,42 @@ export interface CreateAccountOptions {
   now?: Date;
 }
 
+/**
+ * Suggests a clear, collision-free default label when adding a new account.
+ *
+ * Uses the provider's base name (e.g. `Claude`) for the first account, then
+ * appends sequential numbers (`Claude 2`, `Claude 3`, ...) whenever another
+ * account on the same provider or a matching label already exists (also
+ * skipping legacy `#N` names so old and new labels never look duplicated).
+ */
+export function suggestNextAccountLabel(
+  provider: ProviderId,
+  existingAccounts: readonly Pick<AccountConfig, "provider" | "label">[],
+): string {
+  const base = PROVIDER_PRESETS[provider].defaultLabel;
+  const baseLower = base.toLowerCase();
+  const sameProviderCount = existingAccounts.filter(
+    (account) => account.provider === provider,
+  ).length;
+  const usedLabels = new Set(
+    existingAccounts.map((account) => account.label.trim().toLowerCase()),
+  );
+
+  if (sameProviderCount === 0 && !usedLabels.has(baseLower)) {
+    return base;
+  }
+
+  let index = Math.max(2, sameProviderCount + 1);
+  while (
+    usedLabels.has(`${baseLower} ${index}`) ||
+    usedLabels.has(`${baseLower} #${index}`)
+  ) {
+    index += 1;
+  }
+
+  return `${base} ${index}`;
+}
+
 export function createAccountFromPreset(
   provider: ProviderId,
   options: CreateAccountOptions = {},

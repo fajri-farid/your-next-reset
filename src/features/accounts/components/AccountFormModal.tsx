@@ -4,7 +4,10 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { AccountAdvancedRules } from "@/features/accounts/components/AccountAdvancedRules";
-import { PROVIDER_PRESETS } from "@/features/accounts/presets";
+import {
+  PROVIDER_PRESETS,
+  suggestNextAccountLabel,
+} from "@/features/accounts/presets";
 import type {
   AccountConfig,
   ProviderId,
@@ -20,6 +23,7 @@ interface AccountFormModalProps {
   onClose: () => void;
   locale: Locale;
   editingAccount: AccountConfig | null;
+  existingAccounts?: readonly AccountConfig[];
   onSave: (draft: AccountDraftInput, editingId: string | null) => void;
 }
 
@@ -34,6 +38,7 @@ export function AccountFormModal({
   onClose,
   locale,
   editingAccount,
+  existingAccounts = [],
   onSave,
 }: AccountFormModalProps) {
   const dict = getDictionary(locale).accountModal;
@@ -46,7 +51,9 @@ export function AccountFormModal({
     editingAccount?.provider ?? "claude",
   );
   const [label, setLabel] = useState(
-    editingAccount?.label ?? initialPreset.defaultLabel,
+    () =>
+      editingAccount?.label ??
+      suggestNextAccountLabel("claude", existingAccounts),
   );
   const [shortHours, setShortHours] = useState(
     String(
@@ -74,9 +81,14 @@ export function AccountFormModal({
 
   const handleSelectPreset = (nextProvider: ProviderId) => {
     const preset = PROVIDER_PRESETS[nextProvider];
+    const currentSuggested = suggestNextAccountLabel(provider, existingAccounts);
     setProvider(nextProvider);
     if (!editingAccount) {
-      setLabel(preset.defaultLabel);
+      // Only replace the default suggestion so a custom name the user already typed stays intact.
+      const trimmedLabel = label.trim();
+      if (trimmedLabel.length === 0 || trimmedLabel === currentSuggested) {
+        setLabel(suggestNextAccountLabel(nextProvider, existingAccounts));
+      }
       setShortHours(String(preset.shortRule.durationMinutes / 60));
       setRounding(preset.shortRule.rounding);
       setTriggerMode(preset.shortRule.triggerMode);
@@ -98,11 +110,14 @@ export function AccountFormModal({
     const durationMinutes = Number.isFinite(parsedHours)
       ? Math.min(1440, Math.max(30, Math.round(parsedHours * 60)))
       : 300;
+    const fallbackLabel = editingAccount
+      ? editingAccount.label
+      : suggestNextAccountLabel(provider, existingAccounts);
 
     onSave(
       {
         provider,
-        label: label.trim() || PROVIDER_PRESETS[provider].defaultLabel,
+        label: label.trim() || fallbackLabel,
         launcherUrl: trimmedUrl ? sanitizeLauncherUrl(trimmedUrl) : null,
         shortRule: {
           durationMinutes,
@@ -145,6 +160,7 @@ export function AccountFormModal({
                   <button
                     key={p}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => handleSelectPreset(p)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       selected
@@ -165,9 +181,11 @@ export function AccountFormModal({
             </label>
             <input
               id="nr-acc-label"
+              name="accountLabel"
               type="text"
               maxLength={40}
               required
+              enterKeyHint="done"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder={dict.accountPlaceholder}

@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.9.0";
+export const CURRENT_VERSION = "0.10.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,36 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.9.0",
+    version: "0.10.0",
     date: "2026-12-26",
     isLatest: true,
+    en: {
+      summary:
+        "Explore YourNextReset in one click with a safe interactive demo mode, and automatically number additional accounts on the same platform.",
+      added: [
+        "First-time visitors on the main tracker and Pocket can click Try interactive demo (or open /?demo=1 and /pocket?demo=1) to explore 3 realistic sample accounts, a full-day reset chain, Global Reset, bonus voucher, and a Say Hi plan.",
+        "Everything in demo mode runs strictly in memory without touching local data, Live Sync, or Alerts, with Reset sample and Start my own / Back to my accounts controls to reset or exit anytime.",
+      ],
+      improved: [
+        "Adding another account on the same platform via Add Account or quick-add now suggests sequential names automatically (such as Claude 2, ChatGPT 2, Antigravity 2) so cards, Pocket, tab titles, and alerts stay distinct right away — while remaining editable.",
+      ],
+    },
+    id: {
+      summary:
+        "Coba alur lengkap YourNextReset dalam 1 klik lewat mode simulasi aman tanpa menyentuh data perangkatmu, serta langsung bedakan nama saat menambah akun kedua dari platform yang sama.",
+      added: [
+        "Pengunjung baru di halaman utama maupun Pocket kini bisa langsung mengklik Lihat contoh simulasi (atau membuka tautan /?demo=1 dan /pocket?demo=1) untuk menjajal 3 contoh akun realistis, jadwal reset seharian, Global Reset, voucher bonus, dan Planner Say Hi.",
+        "Selama mode simulasi aktif, semua klik berjalan penuh di memori tanpa mengubah data lokal, Live Sync, maupun Notifikasi, dilengkapi tombol Ulang contoh dan Mulai atur akunku / Kembali ke akunku untuk keluar kapan saja.",
+      ],
+      improved: [
+        "Saat menambah akun berikutnya di platform yang sama lewat Tambah Akun atau tombol tambah cepat, nama bawaannya kini otomatis bernomor urut (seperti Claude 2, ChatGPT 2, Antigravity 2) agar langsung jelas di kartu utama, Pocket, judul tab, dan notifikasi — dan tetap bebas diganti kapan saja.",
+      ],
+    },
+  },
+  {
+    version: "0.9.0",
+    date: "2026-12-26",
+    isLatest: false,
     en: {
       summary:
         "Sync saved Say Hi Planner schedules across devices, get alerted when it’s time to Say Hi, and start sessions in one tap from the main view or Pocket.",

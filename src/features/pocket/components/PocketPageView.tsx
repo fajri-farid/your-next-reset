@@ -15,6 +15,7 @@ import { useWakeLock } from "@/features/pocket/hooks/use-wake-lock";
 import { useAlertsToggle } from "@/features/push/hooks/use-alerts-toggle";
 import { LiveTabTitle } from "@/features/tracker/components/LiveTabTitle";
 import { useAccountActions } from "@/features/tracker/hooks/use-account-actions";
+import { useDemoSandbox } from "@/hooks/use-demo-sandbox";
 import { useLiveSync } from "@/hooks/use-live-sync";
 import { useNextResetState } from "@/hooks/use-nextreset-state";
 import { getDictionary, type Locale } from "@/lib/i18n";
@@ -44,13 +45,31 @@ export function PocketPageView() {
 
   const { pushToast } = useToast();
   const wakeLock = useWakeLock();
+  const demo = useDemoSandbox({
+    hydrated,
+    initialLocale: state.preferences.locale,
+  });
+  const activeState = demo.demoState ?? state;
+  const controller = demo.isDemoMode
+    ? demo
+    : {
+        quickAddPreset,
+        startShortWindow,
+        applyPlatformReset,
+        updateWindowQuota,
+        applySmartQuotaBundle,
+        markHitLimit,
+        markFresh,
+        clearWeeklyWindow,
+        updatePreferences,
+      };
 
   const [quickAccountId, setQuickAccountId] = useState<string | null>(null);
   const [quickModalOpen, setQuickModalOpen] = useState(false);
-  const [modalNow, setModalNow] = useState<Date>(() => new Date(state.updatedAt));
+  const [modalNow, setModalNow] = useState<Date>(() => new Date(activeState.updatedAt));
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const locale = state.preferences.locale;
+  const locale = activeState.preferences.locale;
   const dict = getDictionary(locale);
   const nextLocale: Locale = locale === "en" ? "id" : "en";
 
@@ -75,20 +94,25 @@ export function PocketPageView() {
   });
 
   const actions = useAccountActions({
-    accounts: state.accounts,
+    accounts: activeState.accounts,
     locale,
-    quickAddPreset,
-    startShortWindow,
-    applyPlatformReset,
-    updateWindowQuota,
-    applySmartQuotaBundle,
-    markHitLimit,
-    markFresh,
-    clearWeeklyWindow,
+    quickAddPreset: controller.quickAddPreset,
+    startShortWindow: controller.startShortWindow,
+    applyPlatformReset: controller.applyPlatformReset,
+    updateWindowQuota: controller.updateWindowQuota,
+    applySmartQuotaBundle: controller.applySmartQuotaBundle,
+    markHitLimit: controller.markHitLimit,
+    markFresh: controller.markFresh,
+    clearWeeklyWindow: controller.clearWeeklyWindow,
     pushToast,
   });
 
   const handleRefresh = async () => {
+    if (demo.isDemoMode) {
+      demo.resetDemo();
+      pushToast({ variant: "info", title: dict.demo.resetToast });
+      return;
+    }
     if (isRefreshing || storageIssue) return;
     setIsRefreshing(true);
 
@@ -146,23 +170,25 @@ export function PocketPageView() {
   };
 
   const quickTargetAccount =
-    state.accounts.find((a) => a.id === quickAccountId) ??
-    state.accounts[0] ??
+    activeState.accounts.find((a) => a.id === quickAccountId) ??
+    activeState.accounts[0] ??
     null;
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-3 sm:px-4">
       <LiveTabTitle
-        accounts={state.accounts}
-        selectedAccountId={state.selectedAccountId}
-        globalResets={state.globalResets}
+        accounts={activeState.accounts}
+        selectedAccountId={activeState.selectedAccountId}
+        globalResets={activeState.globalResets}
       />
 
       <StorageNotice issue={storageIssue} locale={locale} onResolve={resolveStorage} />
       <PocketLiveContent
-        state={state}
+        state={activeState}
         hydrated={hydrated}
         locale={locale}
+        isDemoMode={demo.isDemoMode}
+        hasRealAccounts={state.accounts.length > 0}
         isRefreshing={isRefreshing}
         wakeLockActive={wakeLock.active}
         onRefresh={() => {
@@ -172,6 +198,22 @@ export function PocketPageView() {
           void handleToggleWakeLock();
         }}
         onQuickAdd={actions.handleQuickAdd}
+        onTryDemo={() => {
+          demo.enterDemo(locale);
+          pushToast({
+            variant: "info",
+            title: dict.demo.startedToast,
+            body: dict.demo.startedToastBody,
+          });
+        }}
+        onResetDemo={() => {
+          demo.resetDemo();
+          pushToast({ variant: "info", title: dict.demo.resetToast });
+        }}
+        onExitDemo={() => {
+          demo.exitDemo();
+          pushToast({ variant: "info", title: dict.demo.exitedToast });
+        }}
         onOpenAndStart={actions.handleOpenAndStart}
         onHitLimit={actions.handleHitLimit}
         onMarkFresh={actions.handleMarkFresh}
@@ -191,7 +233,7 @@ export function PocketPageView() {
           <ThemeToggle label={dict.toggleTheme} />
           <button
             type="button"
-            onClick={() => updatePreferences({ locale: nextLocale })}
+            onClick={() => controller.updatePreferences({ locale: nextLocale })}
             aria-label={locale === "id" ? "ID · Ganti bahasa ke Inggris" : "EN · Switch to Indonesian"}
             className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface-muted px-2 font-mono text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
           >
@@ -201,7 +243,7 @@ export function PocketPageView() {
         </div>
 
         <Link
-          href="/"
+          href={demo.isDemoMode ? "/?demo=1" : "/"}
           className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 font-semibold text-ink transition-colors hover:text-accent"
         >
           <span>{dict.pocket.fullView}</span>

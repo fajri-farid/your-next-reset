@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { PROVIDER_PRESETS } from "@/features/accounts/presets";
 import { createDefaultAppState } from "@/lib/storage/validator";
 import {
+  addAccountState,
   applyPlatformResetState,
   applySmartQuotaBundleState,
   clearWeeklyWindowState,
@@ -14,7 +16,7 @@ import {
 } from "../state-transitions";
 
 describe("pure state transitions", () => {
-  it("disambiguates duplicate provider presets with #2 and selects the new account", () => {
+  it("disambiguates duplicate provider presets with sequential numbers and selects the new account", () => {
     const base = createDefaultAppState(new Date("2026-12-05T08:00:00Z"));
     const first = quickAddPresetState(
       base,
@@ -26,11 +28,50 @@ describe("pure state transitions", () => {
       "chatgpt",
       new Date("2026-12-05T08:01:00Z"),
     );
+    const afterDeleteFirst = deleteAccountState(second.next, first.account.id);
+    const third = quickAddPresetState(
+      afterDeleteFirst,
+      "chatgpt",
+      new Date("2026-12-05T08:02:00Z"),
+    );
 
     expect(first.account.label).toBe("ChatGPT");
-    expect(second.account.label).toBe("ChatGPT #2");
+    expect(second.account.label).toBe("ChatGPT 2");
     expect(second.next.selectedAccountId).toBe(second.account.id);
     expect(second.next.accounts).toHaveLength(2);
+    // Deleting the first account must not cause a duplicate "ChatGPT 2" label.
+    expect(third.account.label).toBe("ChatGPT 3");
+  });
+
+  it("auto-numbers blank labels in addAccountState while respecting custom names", () => {
+    const now = new Date("2026-12-05T08:00:00Z");
+    const first = quickAddPresetState(createDefaultAppState(now), "claude", now);
+
+    const blankSecond = addAccountState(
+      first.next,
+      {
+        provider: "claude",
+        label: "   ",
+        launcherUrl: PROVIDER_PRESETS.claude.launcherUrl,
+        shortRule: PROVIDER_PRESETS.claude.shortRule,
+        weeklyRule: PROVIDER_PRESETS.claude.weeklyRule,
+      },
+      now,
+    );
+    expect(blankSecond.account.label).toBe("Claude 2");
+
+    const customThird = addAccountState(
+      blankSecond.next,
+      {
+        provider: "claude",
+        label: "Claude Team",
+        launcherUrl: PROVIDER_PRESETS.claude.launcherUrl,
+        shortRule: PROVIDER_PRESETS.claude.shortRule,
+        weeklyRule: PROVIDER_PRESETS.claude.weeklyRule,
+      },
+      now,
+    );
+    expect(customThird.account.label).toBe("Claude Team");
   });
 
   it("auto-syncs the 7-day window on first short start and clears cleanly", () => {
