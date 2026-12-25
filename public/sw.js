@@ -1,7 +1,10 @@
 /*
  * YourNextReset service worker.
  *
- * Responsibilities (no offline caching):
+ * Responsibilities:
+ * - Cache the local-first app shell (`/`, `/pocket`) and hashed static assets so
+ *   installed and visited copies keep opening reliably when offline (network-first
+ *   for HTML documents so new releases appear immediately while online).
  * - Show notifications posted by the page (iOS and Android only display notifications
  *   that come from a service worker).
  * - Receive Web Push messages scheduled by the server and render them locally. Payloads
@@ -19,6 +22,20 @@ const STORE = "kv";
 const MIRROR_KEY = "mirror";
 const RENEWAL_KEY = "renewal";
 const ICON = "/icons/nextreset-192.png";
+
+const CACHE_PREFIX = "nextreset-";
+const SHELL_CACHE = "nextreset-shell-v1";
+const ASSET_CACHE = "nextreset-assets-v1";
+const ACTIVE_CACHES = new Set([SHELL_CACHE, ASSET_CACHE]);
+const SHELL_ROUTES = new Set(["/", "/pocket", "/changelog"]);
+const PRECACHE_DOCUMENTS = ["/", "/pocket"];
+const PRECACHE_STATIC = [
+  "/manifest.webmanifest",
+  "/icons/nextreset-192.png",
+  "/icons/nextreset-512.png",
+];
+const MAX_CACHED_ASSETS = 120;
+const STATIC_ASSET_PATTERN = /\/_next\/static\/[^"'\s<>\\)]+/g;
 
 const FALLBACK = {
   appName: "YourNextReset",
@@ -53,12 +70,189 @@ const KIND_TO_STRING = {
   "say-hi-ping": "sayHiPing",
 };
 
-self.addEventListener("install", () => {
+function isCacheableResponse(response) {
+  if (!response || !response.ok || response.type !== "basic") return false;
+  const cacheControl =
+    response.headers && typeof response.headers.get === "function"
+      ? response.headers.get("cache-control") || ""
+      : "";
+  return !cacheControl.toLowerCase().includes("no-store");
+}
+
+function extractStaticAssetUrls(html) {
+  if (typeof html !== "string" || !html) return [];
+  const matches = html.match(STATIC_ASSET_PATTERN) || [];
+  return Array.from(new Set(matches)).slice(0, 60);
+}
+
+async function trimAssetCache(cache) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length <= MAX_CACHED_ASSETS) return;
+    const overflow = keys.slice(0, keys.length - MAX_CACHED_ASSETS);
+    await Promise.allSettled(overflow.map((key) => cache.delete(key)));
+  } catch {
+    // Non-critical housekeeping; ignore cache quota quirks.
+  }
+}
+
+async function precacheAppShell() {
+  if (typeof caches === "undefined") return;
+  try {
+    const [shellCache, assetCache] = await Promise.all([
+      caches.open(SHELL_CACHE),
+      caches.open(ASSET_CACHE),
+    ]);
+    const discoveredAssets = new Set();
+
+    await Promise.allSettled(
+      PRECACHE_DOCUMENTS.map(async (route) => {
+        const response = await fetch(route, { cache: "reload" });
+        if (!isCacheableResponse(response)) return;
+        const html = await response.clone().text().catch(() => "");
+        for (const assetUrl of extractStaticAssetUrls(html)) {
+          discoveredAssets.add(assetUrl);
+        }
+        await shellCache.put(route, response);
+      }),
+    );
+
+    await Promise.allSettled(
+      PRECACHE_STATIC.map(async (assetUrl) => {
+        const response = await fetch(assetUrl, { cache: "reload" });
+        if (!isCacheableResponse(response)) return;
+        const targetCache =
+          assetUrl === "/manifest.webmanifest" ? shellCache : assetCache;
+        await targetCache.put(assetUrl, response);
+      }),
+    );
+
+    await Promise.allSettled(
+      Array.from(discoveredAssets).map(async (assetUrl) => {
+        let cacheKey;
+        try {
+          cacheKey = new URL(assetUrl, self.location.origin).pathname;
+        } catch {
+          return;
+        }
+        const existing = await assetCache.match(cacheKey);
+        if (existing) return;
+        const response = await fetch(assetUrl);
+        if (isCacheableResponse(response)) {
+          await assetCache.put(cacheKey, response);
+        }
+      }),
+    );
+    await trimAssetCache(assetCache);
+  } catch {
+    // Never fail service worker installation because of a transient offline blip.
+  }
+}
+
+async function cleanupLegacyCaches() {
+  if (typeof caches === "undefined") return;
+  try {
+    const names = await caches.keys();
+    await Promise.allSettled(
+      names
+        .filter((name) => name.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(name))
+        .map((name) => caches.delete(name)),
+    );
+  } catch {
+    // Ignore storage access errors during activation.
+  }
+}
+
+async function networkFirstShell(request, cacheKey) {
+  const shellCache =
+    typeof caches !== "undefined" ? await caches.open(SHELL_CACHE) : null;
+  try {
+    const response = await fetch(request);
+    if (shellCache && isCacheableResponse(response)) {
+      await shellCache.put(cacheKey, response.clone());
+    }
+    return response;
+  } catch (error) {
+    if (shellCache) {
+      const cached = await shellCache.match(cacheKey);
+      if (cached) return cached;
+    }
+    throw error;
+  }
+}
+
+async function cacheFirstAsset(request, cacheKey) {
+  const assetCache =
+    typeof caches !== "undefined" ? await caches.open(ASSET_CACHE) : null;
+  if (assetCache) {
+    const cached = await assetCache.match(cacheKey);
+    if (cached) return cached;
+  }
+  const response = await fetch(request);
+  if (assetCache && isCacheableResponse(response)) {
+    await assetCache.put(cacheKey, response.clone());
+    await trimAssetCache(assetCache);
+  }
+  return response;
+}
+
+self.addEventListener("install", (event) => {
   self.skipWaiting();
+  if (event && typeof event.waitUntil === "function") {
+    event.waitUntil(precacheAppShell());
+  }
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      await cleanupLegacyCaches();
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  if (typeof caches === "undefined") return;
+  const request = event && event.request;
+  if (!request || request.method !== "GET") return;
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+
+  // Never intercept third-party calls (Live Sync/Firebase), API routes, or `/sw.js`.
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/") || url.pathname === "/sw.js") return;
+
+  // Skip Next.js App Router RSC payload fetches so offline links fall back cleanly to cached HTML documents.
+  const isRscFetch =
+    url.searchParams.has("_rsc") ||
+    (request.headers &&
+      typeof request.headers.get === "function" &&
+      request.headers.get("rsc") === "1");
+  if (isRscFetch) return;
+
+  if (request.mode === "navigate" && SHELL_ROUTES.has(url.pathname)) {
+    // Normalize query strings (e.g. `/?demo=1`) to the static document route so offline fallbacks match.
+    event.respondWith(networkFirstShell(request, url.pathname));
+    return;
+  }
+
+  if (url.pathname === "/manifest.webmanifest") {
+    event.respondWith(networkFirstShell(request, url.pathname));
+    return;
+  }
+
+  if (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/")
+  ) {
+    event.respondWith(cacheFirstAsset(request, url.pathname));
+  }
 });
 
 function readKv(key) {

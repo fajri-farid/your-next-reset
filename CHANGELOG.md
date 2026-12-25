@@ -4,6 +4,17 @@ Semua perubahan penting pada **YourNextReset** dicatat di file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), dan penomoran versi mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-26
+
+Tetap bisa membuka **YourNextReset** dan **Pocket** saat sinyal mati atau offline, serta lompat langsung ke **Pocket** dari pintasan ikon aplikasi.
+
+### Ditambahkan
+
+- **Tetap bisa dibuka saat offline**: Setelah pertama kali dibuka atau dipasang ke layar utama, halaman utama dan **Pocket** tetap bisa dibuka meski Wi-Fi atau sinyal hilang sehingga kamu tetap bisa cek sisa waktu dan mencatat timer kapan saja. Saat online, aplikasi selalu mengambil versi terbaru lebih dulu tanpa mengganggu **Live Sync** maupun **Notifikasi**.
+- **Pintasan tekan-lama ikon aplikasi**: Tekan lama ikon aplikasi di layar utama HP (atau klik kanan di taskbar/dock laptop) untuk langsung melompat ke **Open Pocket** atau **Try Interactive Demo**.
+
+[Bandingkan v0.10.0 dan v0.11.0](https://github.com/fajri-farid/your-next-reset/compare/v0.10.0...v0.11.0)
+
 ## [0.10.0] - 2026-12-26
 
 Coba alur lengkap **YourNextReset** dalam 1 klik lewat mode simulasi aman tanpa menyentuh data perangkatmu, serta langsung bedakan nama saat menambah akun kedua dari platform yang sama.

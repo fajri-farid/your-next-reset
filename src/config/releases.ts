@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = "0.10.0";
+export const CURRENT_VERSION = "0.11.0";
 
 export interface ReleaseLocaleNotes {
   summary: string;
@@ -17,9 +17,30 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
-    version: "0.10.0",
+    version: "0.11.0",
     date: "2026-12-26",
     isLatest: true,
+    en: {
+      summary:
+        "Keep YourNextReset and Pocket opening reliably when offline, and jump straight to Pocket from your home-screen or taskbar app icon.",
+      added: [
+        "Offline app-shell caching: after your first visit or install, the main tracker and Pocket keep opening even when Wi-Fi or mobile signal drops, so you can check countdowns and log timers anytime. While online, the app always loads the latest release first without interfering with Live Sync or alerts.",
+        "App icon shortcuts: long-press the installed app icon on mobile (or right-click it in your desktop taskbar/dock) to jump straight to Open Pocket or Try Interactive Demo.",
+      ],
+    },
+    id: {
+      summary:
+        "Tetap bisa membuka YourNextReset dan Pocket saat sinyal mati atau offline, serta lompat langsung ke Pocket dari pintasan ikon aplikasi.",
+      added: [
+        "Tetap bisa dibuka saat offline: setelah pertama kali dibuka atau dipasang ke layar utama, halaman utama dan Pocket tetap bisa dibuka meski Wi-Fi atau sinyal hilang sehingga kamu tetap bisa cek sisa waktu dan mencatat timer kapan saja. Saat online, aplikasi selalu mengambil versi terbaru lebih dulu tanpa mengganggu Live Sync maupun Notifikasi.",
+        "Pintasan tekan-lama ikon aplikasi: tekan lama ikon aplikasi di layar utama HP (atau klik kanan di taskbar/dock laptop) untuk langsung melompat ke Open Pocket atau Try Interactive Demo.",
+      ],
+    },
+  },
+  {
+    version: "0.10.0",
+    date: "2026-12-26",
+    isLatest: false,
     en: {
       summary:
         "Explore YourNextReset in one click with a safe interactive demo mode, and automatically number additional accounts on the same platform.",
