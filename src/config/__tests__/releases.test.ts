@@ -21,10 +21,19 @@ describe("release metadata consistency", () => {
     const changelog = fs.readFileSync(changelogPath, "utf8");
 
     for (const release of RELEASES) {
+      const enCount =
+        release.en.added.length +
+        (release.en.improved?.length ?? 0) +
+        (release.en.fixed?.length ?? 0);
+      const idCount =
+        release.id.added.length +
+        (release.id.improved?.length ?? 0) +
+        (release.id.fixed?.length ?? 0);
+
       expect(release.en.summary.trim().length).toBeGreaterThan(0);
       expect(release.id.summary.trim().length).toBeGreaterThan(0);
-      expect(release.en.added.length).toBeGreaterThan(0);
-      expect(release.id.added.length).toBeGreaterThan(0);
+      expect(enCount).toBeGreaterThan(0);
+      expect(idCount).toBeGreaterThan(0);
       expect(changelog).toContain(`## [${release.version}]`);
     }
   });
