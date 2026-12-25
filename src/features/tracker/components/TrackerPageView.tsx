@@ -232,52 +232,65 @@ export function TrackerPageView() {
         ) : state.accounts.length === 0 ? (
           <>
             <EmptyAccountsState dict={dict.accountsSection} onQuickAdd={actions.handleQuickAdd} />
-            <SayHiPlanner accounts={state.accounts} now={new Date(state.updatedAt)} locale={locale} />
+            <SayHiPlanner
+              accounts={state.accounts}
+              globalResets={state.globalResets}
+              fallbackNow={state.updatedAt}
+              locale={locale}
+            />
           </>
         ) : (
-          <TrackerLiveBoard
-            state={state}
-            locale={locale}
-            selectedAccount={selectedAccount}
-            providerFilter={providerFilter}
-            viewMode={viewMode}
-            alertsEnabled={alerts.alertsEnabled}
-            alertsInBackground={alerts.backgroundActive}
-            onToggleAlerts={() => {
-              void alerts.handleToggle();
-            }}
-            onChangeProviderFilter={setProviderFilter}
-            onChangeViewMode={setViewMode}
-            onSelectAccount={selectAccount}
-            onJumpToSchedule={handleJumpToSchedule}
-            onJumpToAccounts={handleJumpToAccounts}
-            onOpenAndStart={actions.handleOpenAndStart}
-            onHitLimit={actions.handleHitLimit}
-            onMarkFresh={actions.handleMarkFresh}
-            onOpenQuickModal={(accountId) => {
-              setModalNow(new Date());
-              setQuickAccountId(accountId);
-              setQuickModalOpen(true);
-            }}
-            onUpdateQuota={actions.handleUpdateQuota}
-            onOpenGlobalModal={() => {
-              setModalNow(new Date());
-              setGlobalModalOpen(true);
-            }}
-            onOpenBonusModal={(accountId) => {
-              setModalNow(new Date());
-              setBonusAccountId(accountId);
-            }}
-            onDownloadedIcs={() =>
-              pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
-            }
-            onEditAccount={(account) => {
-              setEditingAccount(account);
-              setAccountModalOpen(true);
-            }}
-            onDeleteAccount={setDeletingAccount}
-            onChangeSleepTime={(sleepTime) => updatePreferences({ sleepTime })}
-          />
+          <>
+            <SayHiPlanner
+              accounts={state.accounts}
+              globalResets={state.globalResets}
+              fallbackNow={state.updatedAt}
+              locale={locale}
+            />
+            <TrackerLiveBoard
+              state={state}
+              locale={locale}
+              selectedAccount={selectedAccount}
+              providerFilter={providerFilter}
+              viewMode={viewMode}
+              alertsEnabled={alerts.alertsEnabled}
+              alertsInBackground={alerts.backgroundActive}
+              onToggleAlerts={() => {
+                void alerts.handleToggle();
+              }}
+              onChangeProviderFilter={setProviderFilter}
+              onChangeViewMode={setViewMode}
+              onSelectAccount={selectAccount}
+              onJumpToSchedule={handleJumpToSchedule}
+              onJumpToAccounts={handleJumpToAccounts}
+              onOpenAndStart={actions.handleOpenAndStart}
+              onHitLimit={actions.handleHitLimit}
+              onMarkFresh={actions.handleMarkFresh}
+              onOpenQuickModal={(accountId) => {
+                setModalNow(new Date());
+                setQuickAccountId(accountId);
+                setQuickModalOpen(true);
+              }}
+              onUpdateQuota={actions.handleUpdateQuota}
+              onOpenGlobalModal={() => {
+                setModalNow(new Date());
+                setGlobalModalOpen(true);
+              }}
+              onOpenBonusModal={(accountId) => {
+                setModalNow(new Date());
+                setBonusAccountId(accountId);
+              }}
+              onDownloadedIcs={() =>
+                pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
+              }
+              onEditAccount={(account) => {
+                setEditingAccount(account);
+                setAccountModalOpen(true);
+              }}
+              onDeleteAccount={setDeletingAccount}
+              onChangeSleepTime={(sleepTime) => updatePreferences({ sleepTime })}
+            />
+          </>
         )}
       </main>
 

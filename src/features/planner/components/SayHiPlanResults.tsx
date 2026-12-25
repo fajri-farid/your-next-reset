@@ -1,18 +1,9 @@
 import { ArrowRight, Clock3 } from "lucide-react";
 import { PROVIDER_PRESETS } from "@/features/accounts/presets";
 import type { SayHiPlanRow } from "@/features/planner/engine/say-hi";
+import { formatPlanClock } from "@/features/planner/utils/planner-clock";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import { formatClockHHMM, formatDurationShort, toDateTimeLocalValue } from "@/lib/time/format";
-
-function planClock(date: Date, now: Date, locale: Locale): string {
-  const seconds = date.getSeconds();
-  const clock = formatClockHHMM(date) + (seconds ? `:${String(seconds).padStart(2, "0")}` : "");
-  if (toDateTimeLocalValue(date).slice(0, 10) === toDateTimeLocalValue(now).slice(0, 10)) return clock;
-  const day = date.toLocaleDateString(locale === "id" ? "id-ID" : "en-US", {
-    day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  });
-  return `${day} · ${clock}`;
-}
+import { formatDurationShort } from "@/lib/time/format";
 
 /** Shows suggested actions first, followed by accounts already active, fixed, or blocked. */
 export function SayHiPlanResults({ rows, now, workAt, locale, saved = false }: {
@@ -52,13 +43,13 @@ export function SayHiPlanResults({ rows, now, workAt, locale, saved = false }: {
                 </div>
                 <p className={`max-w-full text-sm font-semibold ${row.pingAt ? "text-accent" : row.kind === "blocked" ? "text-status-limit" : "text-ink-muted"}`}>
                   {action}{showPing && row.pingAt && (
-                    <> <time dateTime={row.pingAt.toISOString()} className="nr-tabular inline-block font-mono text-base">{planClock(row.pingAt, now, locale)}</time></>
+                    <> <time dateTime={row.pingAt.toISOString()} className="nr-tabular inline-block font-mono text-base">{formatPlanClock(row.pingAt, now, locale)}</time></>
                   )}
                 </p>
               </div>
               {row.resetAt && (
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                  <span>{copy.resets} <time dateTime={row.resetAt.toISOString()} className="nr-tabular font-mono font-medium text-ink">{planClock(row.resetAt, now, locale)}</time></span>{" "}
+                  <span>{copy.resets} <time dateTime={row.resetAt.toISOString()} className="nr-tabular font-mono font-medium text-ink">{formatPlanClock(row.resetAt, now, locale)}</time></span>{" "}
                   <ArrowRight aria-hidden="true" className="size-3" />
                   <span>{+row.resetAt === +workAt ? copy.resetsAtStart : `${formatDurationShort(minutes, locale)} ${copy.timeAtStart}`}</span>
                 </div>
@@ -66,7 +57,7 @@ export function SayHiPlanResults({ rows, now, workAt, locale, saved = false }: {
               {row.kind === "blocked" && (
                 <p className="mt-2 text-xs text-ink-muted">
                   {blockReason && `${blockReason} · `}
-                  {row.unlockAt ? `${copy.unlocks} ${planClock(row.unlockAt, now, locale)}` : blockReason ? copy.unknownUnlock : copy.noWindow}
+                  {row.unlockAt ? `${copy.unlocks} ${formatPlanClock(row.unlockAt, now, locale)}` : blockReason ? copy.unknownUnlock : copy.noWindow}
                 </p>
               )}
               {row.kind === "fixed" && !row.resetAt && <p className="mt-2 text-xs text-ink-muted">{copy.recordReset}</p>}
@@ -74,7 +65,7 @@ export function SayHiPlanResults({ rows, now, workAt, locale, saved = false }: {
               {adjustment && (
                 <p className="mt-1 text-xs text-ink-muted">
                   {adjustment}{row.pingAt && row.resetAt && +row.resetAt !== +row.targetResetAt && (
-                    <> {copy.requestedReset} <time dateTime={row.targetResetAt.toISOString()}>{planClock(row.targetResetAt, now, locale)}</time>.</>
+                    <> {copy.requestedReset} <time dateTime={row.targetResetAt.toISOString()}>{formatPlanClock(row.targetResetAt, now, locale)}</time>.</>
                   )}
                 </p>
               )}
