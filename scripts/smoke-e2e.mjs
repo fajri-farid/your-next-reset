@@ -115,8 +115,12 @@ async function runChecks(baseUrl) {
     `GET /manifest.webmanifest expected 200, got ${manifest.status}`,
   );
   assert(
-    manifestJson.name === "YourNextReset" && Array.isArray(manifestJson.icons),
-    "manifest.webmanifest missing name or icons",
+    manifestJson.name === "YourNextReset" &&
+      Array.isArray(manifestJson.icons) &&
+      Array.isArray(manifestJson.shortcuts) &&
+      manifestJson.shortcuts.some((item) => item?.url === "/pocket") &&
+      manifestJson.shortcuts.some((item) => item?.url === "/?demo=1"),
+    "manifest.webmanifest missing name, icons, or /pocket + /?demo=1 shortcuts",
   );
 
   const sw = await fetch(`${baseUrl}/sw.js`, {
