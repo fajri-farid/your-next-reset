@@ -9,11 +9,13 @@ import type { AccountConfig, ProviderId } from "@/features/accounts/types";
 import { SayHiPlanner } from "@/features/planner/components/SayHiPlanner";
 import { useAlertsToggle } from "@/features/push/hooks/use-alerts-toggle";
 import type { AccountsViewMode } from "@/features/tracker/components/AccountsToolbar";
+import { DemoModeBanner } from "@/features/tracker/components/DemoModeBanner";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
 import { LiveTabTitle } from "@/features/tracker/components/LiveTabTitle";
 import { TrackerLiveBoard } from "@/features/tracker/components/TrackerLiveBoard";
 import { TrackerModals } from "@/features/tracker/components/TrackerModals";
 import { useAccountActions } from "@/features/tracker/hooks/use-account-actions";
+import { useDemoSandbox } from "@/hooks/use-demo-sandbox";
 import { useLiveSync } from "@/hooks/use-live-sync";
 import {
   useNextResetState,
@@ -56,6 +58,36 @@ export function TrackerPageView() {
   } = useNextResetState();
 
   const { pushToast } = useToast();
+  const demo = useDemoSandbox({
+    hydrated,
+    initialLocale: state.preferences.locale,
+  });
+  const activeState = demo.demoState ?? state;
+  const controller = demo.isDemoMode
+    ? demo
+    : {
+        addAccount,
+        quickAddPreset,
+        updateAccount,
+        deleteAccount,
+        selectAccount,
+        startShortWindow,
+        applyPlatformReset,
+        updateWindowQuota,
+        applySmartQuotaBundle,
+        markHitLimit,
+        markFresh,
+        clearWeeklyWindow,
+        updatePreferences,
+        addGlobalReset,
+        deleteGlobalReset,
+        addAccountBonusReset,
+        markBonusResetUsed,
+        deleteAccountBonusReset,
+        saveSayHiPlan,
+        deleteSayHiPlan,
+        pruneExpiredSayHiPlans,
+      };
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountConfig | null>(null);
@@ -66,12 +98,12 @@ export function TrackerPageView() {
   const [bonusAccountId, setBonusAccountId] = useState<string | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [syncModalMounted, setSyncModalMounted] = useState(false);
-  const [modalNow, setModalNow] = useState<Date>(() => new Date(state.updatedAt));
+  const [modalNow, setModalNow] = useState<Date>(() => new Date(activeState.updatedAt));
   const [providerFilter, setProviderFilter] = useState<ProviderId | "all">("all");
   const [viewMode, setViewMode] = useState<AccountsViewMode>("cards");
   const scrollRequestIdRef = useRef(0);
 
-  const locale = state.preferences.locale;
+  const locale = activeState.preferences.locale;
   const dict = getDictionary(locale);
 
   const scrollToSection = useCallback((sectionId: string, headingId: string) => {
@@ -91,12 +123,14 @@ export function TrackerPageView() {
     });
   }, []);
 
+  const activeSelectAccount = demo.isDemoMode ? demo.selectAccount : selectAccount;
+
   const handleJumpToSchedule = useCallback(
     (accountId?: string) => {
-      if (accountId) selectAccount(accountId);
+      if (accountId) activeSelectAccount(accountId);
       scrollToSection("today-schedule", "today-schedule-heading");
     },
-    [scrollToSection, selectAccount],
+    [activeSelectAccount, scrollToSection],
   );
 
   const handleJumpToAccounts = useCallback(() => {
@@ -133,32 +167,32 @@ export function TrackerPageView() {
   });
 
   const actions = useAccountActions({
-    accounts: state.accounts,
+    accounts: activeState.accounts,
     locale,
-    quickAddPreset,
-    startShortWindow,
-    applyPlatformReset,
-    updateWindowQuota,
-    applySmartQuotaBundle,
-    markHitLimit,
-    markFresh,
-    clearWeeklyWindow,
+    quickAddPreset: controller.quickAddPreset,
+    startShortWindow: controller.startShortWindow,
+    applyPlatformReset: controller.applyPlatformReset,
+    updateWindowQuota: controller.updateWindowQuota,
+    applySmartQuotaBundle: controller.applySmartQuotaBundle,
+    markHitLimit: controller.markHitLimit,
+    markFresh: controller.markFresh,
+    clearWeeklyWindow: controller.clearWeeklyWindow,
     pushToast,
   });
 
   const selectedAccount =
-    state.accounts.find((a) => a.id === state.selectedAccountId) ??
-    state.accounts[0] ??
+    activeState.accounts.find((a) => a.id === activeState.selectedAccountId) ??
+    activeState.accounts[0] ??
     null;
 
   const availableProviders: ProviderId[] = (
     ["claude", "chatgpt", "antigravity"] as const
   ).filter((provider) =>
-    state.accounts.some((account) => account.provider === provider),
+    activeState.accounts.some((account) => account.provider === provider),
   );
 
   const bonusAccount = bonusAccountId
-    ? (state.accounts.find((a) => a.id === bonusAccountId) ?? null)
+    ? (activeState.accounts.find((a) => a.id === bonusAccountId) ?? null)
     : null;
 
   const handleSaveAccount = (
@@ -166,7 +200,7 @@ export function TrackerPageView() {
     editingId: string | null,
   ) => {
     if (editingId) {
-      updateAccount(editingId, draft);
+      controller.updateAccount(editingId, draft);
       pushToast({
         variant: "ready",
         title: dict.toasts.accountUpdated,
@@ -175,7 +209,7 @@ export function TrackerPageView() {
     } else {
       // Another tab may have filled the last slot while the form was open.
       if (!actions.canAddAccount()) return;
-      const created = addAccount(draft);
+      const created = controller.addAccount(draft);
       pushToast({
         variant: "ready",
         title: dict.toasts.accountAdded,
@@ -185,7 +219,7 @@ export function TrackerPageView() {
   };
 
   const handleDelete = (account: AccountConfig) => {
-    deleteAccount(account.id);
+    controller.deleteAccount(account.id);
     pushToast({
       variant: "info",
       title: dict.toasts.accountDeleted,
@@ -193,18 +227,38 @@ export function TrackerPageView() {
     });
   };
 
+  const handleTryDemo = () => {
+    demo.enterDemo(locale);
+    pushToast({
+      variant: "info",
+      title: dict.demo.startedToast,
+      body: dict.demo.startedToastBody,
+    });
+  };
+
+  const handleResetDemo = () => {
+    demo.resetDemo();
+    pushToast({ variant: "info", title: dict.demo.resetToast });
+  };
+
+  const handleExitDemo = () => {
+    demo.exitDemo();
+    setProviderFilter("all");
+    pushToast({ variant: "info", title: dict.demo.exitedToast });
+  };
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
       <LiveTabTitle
-        accounts={state.accounts}
-        selectedAccountId={state.selectedAccountId}
-        globalResets={state.globalResets}
+        accounts={activeState.accounts}
+        selectedAccountId={activeState.selectedAccountId}
+        globalResets={activeState.globalResets}
       />
 
       <SiteHeader
         locale={locale}
         onChangeLocale={(nextLocale) =>
-          updatePreferences({ locale: nextLocale })
+          controller.updatePreferences({ locale: nextLocale })
         }
         onOpenAddAccount={() => {
           if (!actions.canAddAccount()) return;
@@ -212,7 +266,12 @@ export function TrackerPageView() {
           setAccountModalOpen(true);
         }}
         syncStatus={liveSync.status}
+        pocketHref={demo.isDemoMode ? "/pocket?demo=1" : "/pocket"}
         onOpenSync={() => {
+          if (demo.isDemoMode) {
+            pushToast({ variant: "info", title: dict.demo.syncUnavailableInDemo });
+            return;
+          }
           setSyncModalMounted(true);
           setSyncModalOpen(true);
         }}
@@ -221,6 +280,15 @@ export function TrackerPageView() {
       <StorageNotice issue={storageIssue} locale={locale} onResolve={resolveStorage} />
 
       <main className="mt-7 flex flex-1 flex-col gap-8">
+        {demo.isDemoMode ? (
+          <DemoModeBanner
+            locale={locale}
+            hasRealAccounts={state.accounts.length > 0}
+            onResetDemo={handleResetDemo}
+            onExitDemo={handleExitDemo}
+          />
+        ) : null}
+
         {!hydrated ? (
           <div
             aria-busy="true"
@@ -232,18 +300,23 @@ export function TrackerPageView() {
               <div className="h-36 animate-pulse rounded-lg bg-surface-muted" />
             </div>
           </div>
-        ) : state.accounts.length === 0 ? (
+        ) : activeState.accounts.length === 0 ? (
           <>
-            <EmptyAccountsState dict={dict.accountsSection} onQuickAdd={actions.handleQuickAdd} />
+            <EmptyAccountsState
+              dict={dict.accountsSection}
+              demoDict={dict.demo}
+              onQuickAdd={actions.handleQuickAdd}
+              onTryDemo={demo.isDemoMode ? undefined : handleTryDemo}
+            />
             <SayHiPlanner
-              accounts={state.accounts}
-              globalResets={state.globalResets}
-              savedPlans={state.sayHiPlans}
-              fallbackNow={state.updatedAt}
+              accounts={activeState.accounts}
+              globalResets={activeState.globalResets}
+              savedPlans={activeState.sayHiPlans}
+              fallbackNow={activeState.updatedAt}
               locale={locale}
-              onSavePlan={saveSayHiPlan}
-              onDeletePlan={deleteSayHiPlan}
-              onPruneExpiredPlans={pruneExpiredSayHiPlans}
+              onSavePlan={controller.saveSayHiPlan}
+              onDeletePlan={controller.deleteSayHiPlan}
+              onPruneExpiredPlans={controller.pruneExpiredSayHiPlans}
               onStartAccount={actions.handleOpenAndStart}
               onDownloadedIcs={() =>
                 pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
@@ -253,33 +326,37 @@ export function TrackerPageView() {
         ) : (
           <>
             <SayHiPlanner
-              accounts={state.accounts}
-              globalResets={state.globalResets}
-              savedPlans={state.sayHiPlans}
-              fallbackNow={state.updatedAt}
+              accounts={activeState.accounts}
+              globalResets={activeState.globalResets}
+              savedPlans={activeState.sayHiPlans}
+              fallbackNow={activeState.updatedAt}
               locale={locale}
-              onSavePlan={saveSayHiPlan}
-              onDeletePlan={deleteSayHiPlan}
-              onPruneExpiredPlans={pruneExpiredSayHiPlans}
+              onSavePlan={controller.saveSayHiPlan}
+              onDeletePlan={controller.deleteSayHiPlan}
+              onPruneExpiredPlans={controller.pruneExpiredSayHiPlans}
               onStartAccount={actions.handleOpenAndStart}
               onDownloadedIcs={() =>
                 pushToast({ variant: "ready", title: dict.reminders.icsDownloaded })
               }
             />
             <TrackerLiveBoard
-              state={state}
+              state={activeState}
               locale={locale}
               selectedAccount={selectedAccount}
               providerFilter={providerFilter}
               viewMode={viewMode}
-              alertsEnabled={alerts.alertsEnabled}
-              alertsInBackground={alerts.backgroundActive}
+              alertsEnabled={demo.isDemoMode ? false : alerts.alertsEnabled}
+              alertsInBackground={demo.isDemoMode ? false : alerts.backgroundActive}
               onToggleAlerts={() => {
+                if (demo.isDemoMode) {
+                  pushToast({ variant: "info", title: dict.demo.alertsUnavailableInDemo });
+                  return;
+                }
                 void alerts.handleToggle();
               }}
               onChangeProviderFilter={setProviderFilter}
               onChangeViewMode={setViewMode}
-              onSelectAccount={selectAccount}
+              onSelectAccount={controller.selectAccount}
               onJumpToSchedule={handleJumpToSchedule}
               onJumpToAccounts={handleJumpToAccounts}
               onOpenAndStart={actions.handleOpenAndStart}
@@ -307,7 +384,9 @@ export function TrackerPageView() {
                 setAccountModalOpen(true);
               }}
               onDeleteAccount={setDeletingAccount}
-              onChangeSleepTime={(sleepTime) => updatePreferences({ sleepTime })}
+              onChangeSleepTime={(sleepTime) =>
+                controller.updatePreferences({ sleepTime })
+              }
             />
           </>
         )}
@@ -316,7 +395,7 @@ export function TrackerPageView() {
       <SiteFooter locale={locale} />
 
       <TrackerModals
-        state={state}
+        state={activeState}
         locale={locale}
         modalNow={modalNow}
         selectedAccount={selectedAccount}
@@ -343,12 +422,12 @@ export function TrackerPageView() {
         onUpdateQuotaById={actions.handleUpdateQuotaById}
         onClearWeekly={actions.handleClearWeekly}
         onCloseGlobalModal={() => setGlobalModalOpen(false)}
-        onAddGlobalReset={addGlobalReset}
-        onDeleteGlobalReset={deleteGlobalReset}
+        onAddGlobalReset={controller.addGlobalReset}
+        onDeleteGlobalReset={controller.deleteGlobalReset}
         onCloseBonusModal={() => setBonusAccountId(null)}
-        onAddBonusReset={addAccountBonusReset}
-        onMarkBonusUsed={markBonusResetUsed}
-        onDeleteBonusReset={deleteAccountBonusReset}
+        onAddBonusReset={controller.addAccountBonusReset}
+        onMarkBonusUsed={controller.markBonusResetUsed}
+        onDeleteBonusReset={controller.deleteAccountBonusReset}
         onCloseSyncModal={() => setSyncModalOpen(false)}
         onReplaceState={replaceState}
       />

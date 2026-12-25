@@ -4,6 +4,7 @@ import type { AccountConfig, AppStateV1, ProviderId } from "@/features/accounts/
 import { PocketAccountCard } from "@/features/pocket/components/PocketAccountCard";
 import { PocketHeader } from "@/features/pocket/components/PocketHeader";
 import { PocketSayHiStrip } from "@/features/pocket/components/PocketSayHiStrip";
+import { DemoModeBanner } from "@/features/tracker/components/DemoModeBanner";
 import { EmptyAccountsState } from "@/features/tracker/components/EmptyAccountsState";
 import { RelaySignalStrip } from "@/features/tracker/components/RelaySignalStrip";
 import { deriveAccountAvailability } from "@/features/tracker/engine/account-availability";
@@ -15,11 +16,16 @@ interface PocketLiveContentProps {
   state: AppStateV1;
   hydrated: boolean;
   locale: Locale;
+  isDemoMode: boolean;
+  hasRealAccounts: boolean;
   isRefreshing: boolean;
   wakeLockActive: boolean;
   onRefresh: () => void;
   onToggleWakeLock: () => void;
   onQuickAdd: (provider: ProviderId) => void;
+  onTryDemo: () => void;
+  onResetDemo: () => void;
+  onExitDemo: () => void;
   onOpenAndStart: (account: AccountConfig) => void;
   onHitLimit: (account: AccountConfig) => void;
   onMarkFresh: (account: AccountConfig) => void;
@@ -40,11 +46,16 @@ export function PocketLiveContent({
   state,
   hydrated,
   locale,
+  isDemoMode,
+  hasRealAccounts,
   isRefreshing,
   wakeLockActive,
   onRefresh,
   onToggleWakeLock,
   onQuickAdd,
+  onTryDemo,
+  onResetDemo,
+  onExitDemo,
   onOpenAndStart,
   onHitLimit,
   onMarkFresh,
@@ -105,6 +116,16 @@ export function PocketLiveContent({
       />
 
       <main className="flex flex-1 flex-col gap-3 py-3">
+        {isDemoMode ? (
+          <DemoModeBanner
+            locale={locale}
+            hasRealAccounts={hasRealAccounts}
+            compact
+            onResetDemo={onResetDemo}
+            onExitDemo={onExitDemo}
+          />
+        ) : null}
+
         {!hydrated ? (
           <div aria-busy="true" className="flex flex-col gap-3">
             <div className="nr-card h-44 animate-pulse bg-surface-muted" />
@@ -113,7 +134,9 @@ export function PocketLiveContent({
         ) : state.accounts.length === 0 ? (
           <EmptyAccountsState
             dict={dict.accountsSection}
+            demoDict={dict.demo}
             onQuickAdd={onQuickAdd}
+            onTryDemo={isDemoMode ? undefined : onTryDemo}
           />
         ) : (
           <>

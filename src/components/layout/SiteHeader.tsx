@@ -17,6 +17,7 @@ interface SiteHeaderProps {
   onOpenAddAccount?: () => void;
   syncStatus?: SyncStatus;
   onOpenSync?: () => void;
+  pocketHref?: string;
   showBackLink?: boolean;
 }
 
@@ -26,6 +27,7 @@ export function SiteHeader({
   onOpenAddAccount,
   syncStatus,
   onOpenSync,
+  pocketHref = "/pocket",
   showBackLink = false,
 }: SiteHeaderProps) {
   const dict = getDictionary(locale);
@@ -81,7 +83,7 @@ export function SiteHeader({
             ) : null}
             <div className="inline-flex h-10 sm:h-8 items-center overflow-hidden rounded-lg border border-border bg-surface-elevated">
               <Link
-                href="/pocket"
+                href={pocketHref}
                 className="inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted hover:text-accent"
               >
                 <Smartphone className="size-3.5" aria-hidden="true" />
