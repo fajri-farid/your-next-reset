@@ -3,6 +3,7 @@
 import type {
   AccountConfig,
   GlobalResetEvent,
+  SavedSayHiPlanRecord,
 } from "@/features/accounts/types";
 import {
   evaluateBrowserAlerts,
@@ -38,6 +39,7 @@ function isNotificationSupported(): boolean {
 export function useBrowserNotifications(
   accounts: AccountConfig[],
   globalResets: readonly GlobalResetEvent[] | undefined,
+  sayHiPlans: readonly SavedSayHiPlanRecord[] | undefined,
   now: Date | null,
   locale: Locale,
   suppressed = false,
@@ -46,6 +48,7 @@ export function useBrowserNotifications(
   const [enabled, setEnabled] = useState(false);
   const [internalNow, setInternalNow] = useState<Date | null>(null);
   const prevSnapshotsRef = useRef<Map<string, AccountAlertSnapshot>>(new Map());
+  const prevNowMsRef = useRef<number | null>(null);
   const seededRef = useRef(false);
 
   // When callers omit a parent 1-second clock, run a lightweight 5s check only while enabled.
@@ -117,6 +120,7 @@ export function useBrowserNotifications(
     if (!enabled) {
       // Reset tracking when alerts are turned off so re-enabling never replays stale events.
       seededRef.current = false;
+      prevNowMsRef.current = null;
       prevSnapshotsRef.current.clear();
       return;
     }
@@ -127,16 +131,19 @@ export function useBrowserNotifications(
       return;
     }
 
-    const { nextSnapshots, alerts } = evaluateBrowserAlerts({
+    const { nextSnapshots, alerts, evaluatedAtMs } = evaluateBrowserAlerts({
       accounts,
       globalResets,
+      sayHiPlans,
       previous: prevSnapshotsRef.current,
+      previousNowMs: prevNowMsRef.current,
       seeded: seededRef.current,
       now: activeNow,
     });
 
     // Always advance snapshots even while suppressed so re-enabling never replays old alerts.
     prevSnapshotsRef.current = nextSnapshots;
+    prevNowMsRef.current = evaluatedAtMs;
     seededRef.current = true;
 
     if (suppressed || alerts.length === 0) {
@@ -150,15 +157,20 @@ export function useBrowserNotifications(
           body: dict.notifReadyBody,
           tag: `nextreset-ready-${alert.accountId}`,
         });
-      } else {
+      } else if (alert.kind === "soon") {
         const resetClock = formatClockHHMM(alert.resetsAt);
         void showAppNotification(`${alert.accountLabel} ${dict.notifSoonTitle}`, {
           body: `${dict.notifSoonBodyPrefix} ${resetClock}`,
           tag: `nextreset-soon-${alert.accountId}`,
         });
+      } else {
+        void showAppNotification(`${dict.eventPingPrefix} ${alert.accountLabel}`, {
+          body: dict.notifSayHiBody,
+          tag: `nextreset-say-hi-${alert.accountId}-${alert.pingAt.getTime()}`,
+        });
       }
     }
-  }, [accounts, globalResets, activeNow, enabled, locale, suppressed]);
+  }, [accounts, globalResets, sayHiPlans, activeNow, enabled, locale, suppressed]);
 
   return {
     supported,

@@ -14,12 +14,13 @@ export function useTrackerStorage() {
   const [hydrated, setHydrated] = useState(false);
   const [storageIssue, setIssue] = useState<StorageIssue | null>(null);
 
-  const replaceState = useCallback((next: AppStateV1) => {
+  const replaceState = useCallback((next: AppStateV1): boolean => {
     stateRef.current = next;
     setState(next);
     const issue = adapter.save(next);
     dirty.current = issue !== null;
     setIssue(issue);
+    return issue === null;
   }, [adapter]);
 
   const reloadFromStorage = useCallback((discard = false) => {

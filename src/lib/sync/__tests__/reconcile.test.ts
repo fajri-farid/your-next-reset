@@ -457,4 +457,33 @@ describe("sync reconciliation", () => {
       }),
     ).toBe("pull");
   });
+
+  it("includes sayHiPlans in synced payload fingerprint and normalizes empty arrays", () => {
+    const baseAcc = makeAccount("acc-1", "Claude", null);
+    const withoutPlans = makeState([baseAcc], "2026-12-25T10:00:00.000Z");
+    const emptyPlans = { ...withoutPlans, sayHiPlans: [] };
+    const withPlan = {
+      ...withoutPlans,
+      sayHiPlans: [
+        {
+          id: "plan-1",
+          workAt: "2026-12-25T18:00:00.000Z",
+          savedAt: "2026-12-25T10:00:00.000Z",
+          rows: [
+            {
+              account: { id: "acc-1", label: "Claude", provider: "claude" as const },
+              kind: "say-hi" as const,
+              pingAt: "2026-12-25T14:00:00.000Z",
+              resetAt: "2026-12-25T19:00:00.000Z",
+              unlockAt: null,
+              targetResetAt: "2026-12-25T19:00:00.000Z",
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(areSyncedStatesEqual(withoutPlans, emptyPlans)).toBe(true);
+    expect(areSyncedStatesEqual(withoutPlans, withPlan)).toBe(false);
+  });
 });

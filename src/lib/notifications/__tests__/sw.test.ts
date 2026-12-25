@@ -181,6 +181,21 @@ describe("public/sw.js", () => {
       icon: "/icons/nextreset-192.png",
       data: { url: "/" },
     });
+
+    await sw.dispatch("push", {
+      data: {
+        json: () => ({
+          tag: "nr-say-hi",
+          items: [{ kind: "say-hi-ping", accountId: "acc-1", refId: "plan-1", providerId: "claude" }],
+        }),
+      },
+    });
+    expect(sw.showNotification).toHaveBeenLastCalledWith("Time to Say Hi to Claude $& $$20", {
+      body: "Ketuk untuk membuka.",
+      tag: "nr-say-hi",
+      icon: "/icons/nextreset-192.png",
+      data: { url: "/" },
+    });
   });
 
   it("re-registers rotated subscriptions on pushsubscriptionchange and unsubscribes the old token", async () => {

@@ -183,6 +183,10 @@ export function computeSyncedPayloadFingerprint(state: AppStateV1): string {
       state.globalResets && state.globalResets.length > 0
         ? state.globalResets
         : undefined,
+    sayHiPlans:
+      state.sayHiPlans && state.sayHiPlans.length > 0
+        ? state.sayHiPlans
+        : undefined,
   });
 }
 

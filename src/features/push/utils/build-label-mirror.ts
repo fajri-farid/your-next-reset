@@ -17,9 +17,9 @@ export function buildPushLabelMirror(input: {
 }): PushLabelMirror {
   const push = getDictionary(input.locale).push;
   const { shortSoon, shortReady, weeklySoon, weeklyReady, bonusExpiring,
-    bonusScheduled, globalSoon, globalReady, allAccounts, multiTitle, tapToOpen } = push;
+    bonusScheduled, globalSoon, globalReady, sayHiPing, allAccounts, multiTitle, tapToOpen } = push;
   const strings = { shortSoon, shortReady, weeklySoon, weeklyReady, bonusExpiring,
-    bonusScheduled, globalSoon, globalReady, allAccounts, multiTitle, tapToOpen };
+    bonusScheduled, globalSoon, globalReady, sayHiPing, allAccounts, multiTitle, tapToOpen };
   return {
     v: 1,
     locale: input.locale,

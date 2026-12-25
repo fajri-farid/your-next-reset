@@ -510,4 +510,90 @@ describe("evaluateBrowserAlerts", () => {
 
     expect(manualReset.alerts).toEqual([]);
   });
+
+  it("emits a say-hi browser alert once when crossing pingAt and skips satisfied accounts", () => {
+    const ready = createAccountFromPreset("claude", {
+      id: "acc-ready",
+      label: "Claude Work",
+      now: BASE_NOW,
+    });
+    const satisfied = makeActiveAccount({
+      id: "acc-done",
+      label: "Claude Done",
+      shortResetMins: 480,
+    });
+    const plans = [
+      {
+        id: "plan-1",
+        workAt: plusMinutes(360).toISOString(),
+        savedAt: BASE_NOW.toISOString(),
+        rows: [
+          {
+            account: { id: ready.id, label: ready.label, provider: "claude" as const },
+            kind: "say-hi" as const,
+            pingAt: plusMinutes(60).toISOString(),
+            resetAt: plusMinutes(360).toISOString(),
+            unlockAt: null,
+            targetResetAt: plusMinutes(360).toISOString(),
+          },
+          {
+            account: { id: satisfied.id, label: satisfied.label, provider: "claude" as const },
+            kind: "say-hi" as const,
+            pingAt: plusMinutes(60).toISOString(),
+            resetAt: plusMinutes(360).toISOString(),
+            unlockAt: null,
+            targetResetAt: plusMinutes(360).toISOString(),
+          },
+        ],
+      },
+    ];
+
+    const seed = evaluateBrowserAlerts({
+      accounts: [ready, satisfied],
+      sayHiPlans: plans,
+      previous: new Map(),
+      previousNowMs: null,
+      seeded: false,
+      now: BASE_NOW,
+    });
+    expect(seed.alerts).toEqual([]);
+
+    const beforePing = evaluateBrowserAlerts({
+      accounts: [ready, satisfied],
+      sayHiPlans: plans,
+      previous: seed.nextSnapshots,
+      previousNowMs: seed.evaluatedAtMs,
+      seeded: true,
+      now: plusMinutes(59),
+    });
+    expect(beforePing.alerts).toEqual([]);
+
+    const atPing = evaluateBrowserAlerts({
+      accounts: [ready, satisfied],
+      sayHiPlans: plans,
+      previous: beforePing.nextSnapshots,
+      previousNowMs: beforePing.evaluatedAtMs,
+      seeded: true,
+      now: plusMinutes(60),
+    });
+    expect(atPing.alerts).toEqual([
+      {
+        kind: "say-hi",
+        planId: "plan-1",
+        accountId: ready.id,
+        accountLabel: ready.label,
+        pingAt: plusMinutes(60),
+      },
+    ]);
+
+    const afterPing = evaluateBrowserAlerts({
+      accounts: [ready, satisfied],
+      sayHiPlans: plans,
+      previous: atPing.nextSnapshots,
+      previousNowMs: atPing.evaluatedAtMs,
+      seeded: true,
+      now: plusMinutes(61),
+    });
+    expect(afterPing.alerts).toEqual([]);
+  });
 });

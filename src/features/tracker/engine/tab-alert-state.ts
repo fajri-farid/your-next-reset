@@ -3,7 +3,9 @@ import type {
   AccountConfig,
   DerivedWindowStatus,
   GlobalResetEvent,
+  SavedSayHiPlanRecord,
 } from "@/features/accounts/types";
+import { collectPlannedSayHiActions } from "@/features/planner/engine/saved-plans";
 import { formatDurationShort } from "@/lib/time/format";
 import { deriveAccountAvailability } from "./account-availability";
 import { RESET_SOON_THRESHOLD_MS } from "./window-calc";
@@ -33,6 +35,13 @@ export type BrowserAlertEvent =
       accountId: string;
       accountLabel: string;
       resetsAt: Date;
+    }
+  | {
+      kind: "say-hi";
+      planId: string;
+      accountId: string;
+      accountLabel: string;
+      pingAt: Date;
     };
 
 /**
@@ -180,12 +189,15 @@ export function deriveAccountAlertSnapshot(
 export function evaluateBrowserAlerts(params: {
   accounts: readonly AccountConfig[];
   globalResets?: readonly GlobalResetEvent[];
+  sayHiPlans?: readonly SavedSayHiPlanRecord[];
   previous: ReadonlyMap<string, AccountAlertSnapshot>;
+  previousNowMs?: number | null;
   seeded: boolean;
   now: Date;
 }): {
   nextSnapshots: Map<string, AccountAlertSnapshot>;
   alerts: BrowserAlertEvent[];
+  evaluatedAtMs: number;
 } {
   const nextSnapshots = new Map<string, AccountAlertSnapshot>();
   const alerts: BrowserAlertEvent[] = [];
@@ -236,5 +248,34 @@ export function evaluateBrowserAlerts(params: {
     }
   }
 
-  return { nextSnapshots, alerts };
+  if (
+    params.seeded &&
+    params.previousNowMs !== null &&
+    params.previousNowMs !== undefined &&
+    nowMs > params.previousNowMs &&
+    params.sayHiPlans &&
+    params.sayHiPlans.length > 0
+  ) {
+    const actions = collectPlannedSayHiActions({
+      sayHiPlans: params.sayHiPlans,
+      accounts: params.accounts,
+      globalResets: params.globalResets,
+      now: params.now,
+    });
+    for (const action of actions) {
+      if (!action.liveAccount || action.isSatisfied) continue;
+      const pingMs = action.pingAt.getTime();
+      if (pingMs > params.previousNowMs && pingMs <= nowMs) {
+        alerts.push({
+          kind: "say-hi",
+          planId: action.planId,
+          accountId: action.accountId,
+          accountLabel: action.accountLabel,
+          pingAt: action.pingAt,
+        });
+      }
+    }
+  }
+
+  return { nextSnapshots, alerts, evaluatedAtMs: nowMs };
 }
