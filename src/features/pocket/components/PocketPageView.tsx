@@ -155,6 +155,7 @@ export function PocketPageView() {
       <LiveTabTitle
         accounts={state.accounts}
         selectedAccountId={state.selectedAccountId}
+        globalResets={state.globalResets}
       />
 
       <StorageNotice issue={storageIssue} locale={locale} onResolve={resolveStorage} />

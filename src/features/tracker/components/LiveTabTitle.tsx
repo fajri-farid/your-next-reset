@@ -1,12 +1,16 @@
 "use client";
 
-import type { AccountConfig } from "@/features/accounts/types";
+import type {
+  AccountConfig,
+  GlobalResetEvent,
+} from "@/features/accounts/types";
 import { useDynamicTabTitle } from "@/features/tracker/hooks/use-dynamic-tab-title";
 import { useLiveClock } from "@/features/tracker/hooks/use-live-clock";
 
 interface LiveTabTitleProps {
   accounts: AccountConfig[];
   selectedAccountId: string | null;
+  globalResets?: readonly GlobalResetEvent[];
 }
 
 /**
@@ -16,8 +20,9 @@ interface LiveTabTitleProps {
 export function LiveTabTitle({
   accounts,
   selectedAccountId,
+  globalResets,
 }: LiveTabTitleProps) {
   const now = useLiveClock(15_000, true);
-  useDynamicTabTitle(accounts, selectedAccountId, now);
+  useDynamicTabTitle(accounts, selectedAccountId, globalResets, now);
   return null;
 }

@@ -54,11 +54,8 @@ export function deriveAccountAvailability(
     (weeklyDerived.status === "HIT_LIMIT" || weeklyQuota?.remainingPct === 0);
 
   // A voucher expiry is a deadline, not a guaranteed automatic unlock.
-  function unlock(reset: typeof effectiveShort) {
-    return reset.isExpiryDeadline ? reset.normalResetsAt : reset.resetsAt;
-  }
-  const shortAt = shortBlocked ? unlock(effectiveShort) : null;
-  const weeklyAt = weeklyBlocked ? unlock(effectiveWeekly) : null;
+  const shortAt = shortBlocked ? effectiveShort.nextScheduledResetAt : null;
+  const weeklyAt = weeklyBlocked ? effectiveWeekly.nextScheduledResetAt : null;
   const unknown = (shortBlocked && !shortAt) || (weeklyBlocked && !weeklyAt);
   const effectiveUnlockAt = unknown ? null :
     shortAt && weeklyAt ? new Date(Math.max(+shortAt, +weeklyAt)) : shortAt ?? weeklyAt;

@@ -195,6 +195,7 @@ export function TrackerPageView() {
       <LiveTabTitle
         accounts={state.accounts}
         selectedAccountId={state.selectedAccountId}
+        globalResets={state.globalResets}
       />
 
       <SiteHeader

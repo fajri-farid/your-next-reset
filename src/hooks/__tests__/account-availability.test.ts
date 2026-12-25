@@ -121,6 +121,24 @@ describe("account availability across independent windows", () => {
 
     expect(view.effectiveWeekly.isExpiryDeadline).toBe(true);
     expect(view.weeklyQuotaPace).toMatchObject({ kind: "daily", percent: 15 });
+
+    const lockedView = deriveAccountAvailability({
+      ...checked,
+      state: {
+        ...checked.state,
+        weekly: { ...checked.state.weekly, hitLimitAt: now.toISOString() },
+      },
+      bonusResets: [{
+        id: "voucher", kind: "voucher", mode: "on-demand", scope: "weekly",
+        scheduledAt: null, expiresAt: hours(6).toISOString(), label: null,
+        usedAt: null, createdAt: now.toISOString(),
+      }],
+    }, [{
+      id: "global", target: "all", scope: "weekly", resetsAt: hours(48).toISOString(),
+      label: null, createdAt: now.toISOString(),
+    }], now);
+
+    expect(lockedView.effectiveUnlockAt).toEqual(hours(48));
   });
 
   it("honors explicit short lock over pasted capacity", () => {

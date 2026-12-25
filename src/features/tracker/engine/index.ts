@@ -6,3 +6,4 @@ export * from "./quota-paste";
 export * from "./relay-signal";
 export * from "./smart-paste";
 export * from "./calendar-reminder";
+export * from "./tab-alert-state";
